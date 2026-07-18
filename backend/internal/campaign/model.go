@@ -1,0 +1,63 @@
+package campaign
+
+import (
+	"time"
+
+	"gorm.io/gorm"
+)
+
+// Campaign status constants.
+const (
+	StatusDraft     = "draft"
+	StatusScheduled = "scheduled"
+	StatusRunning   = "running"
+	StatusPaused    = "paused"
+	StatusCompleted = "completed"
+	StatusFailed    = "failed"
+)
+
+// Campaign represents a broadcast marketing event.
+type Campaign struct {
+	gorm.Model
+
+	Name        string     `gorm:"not null;size:255"                 json:"name"`
+	DeviceID    uint       `gorm:"not null"                          json:"device_id"`
+	TemplateID  *uint      `gorm:"index"                             json:"template_id,omitempty"`
+	Content     string     `gorm:"type:text;not null"                json:"content"`
+	Status      string     `gorm:"not null;default:'draft';size:20"  json:"status"`
+	ScheduledAt *time.Time `gorm:"index"                             json:"scheduled_at,omitempty"`
+	Total       int        `gorm:"not null;default:0"                json:"total"`
+	Sent        int        `gorm:"not null;default:0"                json:"sent"`
+	Failed      int        `gorm:"not null;default:0"                json:"failed"`
+	DelayMin    int        `gorm:"not null;default:5"                json:"delay_min"`
+	DelayMax    int        `gorm:"not null;default:15"               json:"delay_max"`
+}
+
+// TableName overrides the default GORM table name.
+func (Campaign) TableName() string {
+	return "campaigns"
+}
+
+// CampaignRecipient status constants.
+const (
+	RecipientPending = "pending"
+	RecipientSent    = "sent"
+	RecipientFailed  = "failed"
+)
+
+// CampaignRecipient represents a single recipient in a campaign.
+type CampaignRecipient struct {
+	gorm.Model
+
+	CampaignID uint       `gorm:"not null;index"                     json:"campaign_id"`
+	Phone      string     `gorm:"not null;size:30"                   json:"phone"` // E.164 format
+	Name       string     `gorm:"size:255"                           json:"name"`  // Used for {{name}} variable
+	Status     string     `gorm:"not null;default:'pending';size:20" json:"status"`
+	SentAt     *time.Time `json:"sent_at,omitempty"`
+	ErrorMsg   string     `gorm:"type:text"                          json:"error_msg,omitempty"`
+}
+
+// TableName overrides the default GORM table name.
+func (CampaignRecipient) TableName() string {
+	return "campaign_recipients"
+}

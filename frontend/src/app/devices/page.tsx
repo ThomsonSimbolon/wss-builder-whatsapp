@@ -1,0 +1,286 @@
+'use client';
+
+import { LogOut, Plus, QrCode, RefreshCw, Smartphone, X } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
+import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { PageHeader } from '@/components/common/PageHeader';
+import { DashboardShell } from '@/components/layout/DashboardShell';
+import { RoleGate } from '@/components/common/RoleGate';
+import { useTranslation } from '@/hooks/useTranslation';
+import {
+  useCreateDeviceMutation,
+  useGetDevicesQuery,
+  useGetQrStatusQuery,
+  useLogoutDeviceMutation,
+  useReloadQrMutation,
+} from '@/store/api/deviceApi';
+import { useAppSelector } from '@/store/hooks';
+
+const statusClass: Record<string, string> = {
+  connected:    'bg-green-50 text-green-700 border-green-200',
+  connecting:   'bg-blue-50 text-blue-700 border-blue-200',
+  logged_out:   'bg-red-50 text-red-700 border-red-200',
+  disconnected: 'bg-red-50 text-red-700 border-red-200',
+};
+
+// ─── QR Modal: isolated component so polling only runs when modal is open ─────
+function QRModal({
+  deviceId,
+  deviceName,
+  onClose,
+  onRefresh,
+}: {
+  deviceId: number;
+  deviceName: string;
+  onClose: () => void;
+  onRefresh: () => void;
+}) {
+  const { refetch: refetchDevices } = useGetDevicesQuery();
+  const { lang } = useTranslation();
+
+  // Poll /devices/:id/qr-status every 2 seconds while modal is open.
+  const { data, isFetching } = useGetQrStatusQuery(deviceId, {
+    pollingInterval: 2000,
+  });
+
+  const qrStatus = data?.data;
+  const isScanned = qrStatus?.status === 'scanned';
+
+  // Use a ref so the effect only fires once when isScanned first becomes true.
+  const scannedHandled = useRef(false);
+  useEffect(() => {
+    if (!isScanned || scannedHandled.current) return;
+    scannedHandled.current = true;
+    refetchDevices();
+    const timer = setTimeout(() => onClose(), 2500);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isScanned]);
+
+  return (
+    <div className="fixed inset-0 z-30 flex items-center justify-center bg-ink/35 px-4">
+      <section className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold text-ink">
+              {lang === 'id' ? 'Tautkan Perangkat' : 'Link Device'}
+            </h2>
+            <p className="mt-1 text-sm text-ink/60">{deviceName}</p>
+          </div>
+          <button
+            type="button"
+            className="flex h-7 w-7 items-center justify-center rounded-md text-ink/40 hover:bg-surface hover:text-ink transition-colors"
+            onClick={onClose}
+            aria-label="Tutup modal"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="mt-5 flex min-h-72 flex-col items-center justify-center rounded-lg border border-line bg-surface p-5">
+          {qrStatus?.status === 'pending' && qrStatus.qr_code ? (
+            <>
+              <QRCodeSVG value={qrStatus.qr_code} size={240} />
+              <p className="mt-3 text-xs text-ink/50 text-center">
+                {lang === 'id' 
+                  ? 'Scan dengan WhatsApp → Perangkat Tertaut → Tautkan Perangkat' 
+                  : 'Scan with WhatsApp → Linked Devices → Link a Device'}
+              </p>
+            </>
+          ) : isScanned ? (
+            <div className="text-center">
+              <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-green-100 text-green-700 text-2xl">
+                ✓
+              </div>
+              <p className="font-medium text-ink">
+                {lang === 'id' ? 'Berhasil tersambung!' : 'Connected successfully!'}
+              </p>
+              <p className="mt-1 text-sm text-ink/60">
+                {lang === 'id' ? 'Perangkat sudah terhubung ke WhatsApp.' : 'Device is now linked to WhatsApp.'}
+              </p>
+              <p className="mt-2 text-xs text-ink/40">
+                {lang === 'id' ? 'Modal akan tertutup otomatis...' : 'Closing modal automatically...'}
+              </p>
+            </div>
+          ) : qrStatus?.status === 'expired' ? (
+            <div className="text-center text-sm text-ink/60">
+              <p>{lang === 'id' ? 'QR kode sudah kedaluwarsa.' : 'QR code has expired.'}</p>
+              <p className="mt-1">{lang === 'id' ? 'Klik tombol di bawah untuk generate ulang.' : 'Click the button below to reload.'}</p>
+            </div>
+          ) : (
+            <div className="text-center text-sm text-ink/60">
+              {isFetching ? (lang === 'id' ? 'Memuat QR code...' : 'Loading QR code...') : (lang === 'id' ? 'Menunggu QR dari backend...' : 'Waiting for QR from backend...')}
+            </div>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={onRefresh}
+          className="mt-4 flex h-10 w-full items-center justify-center gap-2 rounded-md bg-accent px-4 text-sm font-medium text-white hover:bg-accent/90 transition-colors"
+        >
+          <RefreshCw size={16} /> {lang === 'id' ? 'Generate Ulang QR' : 'Reload QR Code'}
+        </button>
+      </section>
+    </div>
+  );
+}
+
+// ─── Main Page ────────────────────────────────────────────────────────────────
+export default function DevicesPage() {
+  const user = useAppSelector((state) => state.auth.user);
+  const isAdmin = user?.role === 'admin';
+  const { data, isLoading } = useGetDevicesQuery();
+  const [createDevice, { isLoading: creating }] = useCreateDeviceMutation();
+  const [reloadQr] = useReloadQrMutation();
+  const [logoutDevice] = useLogoutDeviceMutation();
+  const [selectedDeviceId, setSelectedDeviceId] = useState<number | null>(null);
+  const { lang, t: trans } = useTranslation();
+
+  const devices = data?.data ?? [];
+  const selectedDevice = useMemo(
+    () => devices.find((d) => d.ID === selectedDeviceId),
+    [devices, selectedDeviceId]
+  );
+
+  async function handleCreate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const name = String(new FormData(form).get('name') ?? '').trim();
+    if (!name) return;
+    try {
+      const result = await createDevice({ name }).unwrap();
+      setSelectedDeviceId(result.data.ID);
+      form.reset();
+    } catch (err) {
+      console.error('Create device failed:', err);
+    }
+  }
+
+  async function handleOpenQr(deviceId: number) {
+    setSelectedDeviceId(deviceId);
+    try {
+      await reloadQr(deviceId).unwrap();
+    } catch (err: any) {
+      const status = err?.status;
+      if (status !== 409) {
+        console.error('Start QR failed:', err);
+      }
+    }
+  }
+
+  return (
+    <DashboardShell>
+      <RoleGate allowedRoles={['admin', 'cs', 'marketing', 'hrd']}>
+        <div className="flex flex-col gap-6">
+          <PageHeader
+            eyebrow={isAdmin ? 'Admin' : 'Customer Service'}
+            title={trans('devTitle')}
+            description={trans('devDesc')}
+          />
+
+          {isAdmin && (
+            <section className="rounded-md border border-line bg-white p-5 shadow-sm">
+              <form className="grid gap-3 md:grid-cols-[1fr_auto]" onSubmit={handleCreate}>
+                <label className="flex flex-col gap-2 text-sm font-medium text-ink">
+                  {trans('devFormName')}
+                  <input
+                    name="name"
+                    className="h-10 rounded-md border border-line px-3 text-sm outline-none focus:border-accent"
+                    placeholder="CS 1 / Marketing 1"
+                  />
+                </label>
+                <button
+                  type="submit"
+                  disabled={creating}
+                  className="mt-auto flex h-10 items-center justify-center gap-2 rounded-md bg-accent px-4 text-sm font-medium text-white disabled:opacity-60"
+                >
+                  <Plus size={16} /> {creating ? (lang === 'id' ? 'Membuat...' : 'Creating...') : trans('devAddBtn')}
+                </button>
+              </form>
+            </section>
+          )}
+
+          <section className="rounded-md border border-line bg-white shadow-sm">
+            <div className="border-b border-line px-5 py-4">
+              <h2 className="text-base font-semibold text-ink">{trans('devListHeader')}</h2>
+            </div>
+            <div className="divide-y divide-line">
+              {isLoading && (
+                <div className="px-5 py-6 text-sm text-ink/60">{lang === 'id' ? 'Memuat device...' : 'Loading devices...'}</div>
+              )}
+              {!isLoading && devices.length === 0 && (
+                <div className="px-5 py-6 text-sm text-ink/60">{lang === 'id' ? 'Belum ada device.' : 'No devices registered.'}</div>
+              )}
+              {devices.map((device, index) => (
+                <div
+                  key={device.ID ?? index}
+                  className="grid gap-4 px-5 py-4 lg:grid-cols-[1fr_auto] lg:items-center"
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-accent/10 text-accent">
+                      <Smartphone size={20} />
+                    </div>
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-medium text-ink">{device.name}</p>
+                        <span
+                          className={`rounded-full border px-2 py-0.5 text-xs ${
+                            statusClass[device.status] ?? 'border-line bg-surface text-ink/65'
+                          }`}
+                        >
+                          {device.status.toUpperCase()}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-sm text-ink/60">
+                        {device.phone ?? device.jid ?? (lang === 'id' ? 'Belum tersambung' : 'Not connected')}
+                      </p>
+                    </div>
+                  </div>
+
+                  {isAdmin ? (
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleOpenQr(device.ID)}
+                        className="flex h-9 items-center gap-2 rounded-md border border-line px-3 text-sm text-ink/70 hover:bg-surface"
+                      >
+                        <QrCode size={16} /> QR
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenQr(device.ID)}
+                        className="flex h-9 items-center gap-2 rounded-md border border-line px-3 text-sm text-ink/70 hover:bg-surface"
+                      >
+                        <RefreshCw size={16} /> {lang === 'id' ? 'Reload' : 'Reload'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => logoutDevice(device.ID)}
+                        className="flex h-9 items-center gap-2 rounded-md border border-red-200 px-3 text-sm text-red-700 hover:bg-red-50"
+                      >
+                        <LogOut size={16} /> Logout
+                      </button>
+                    </div>
+                  ) : (
+                    <span className="text-xs text-ink/40">{lang === 'id' ? 'Hanya baca' : 'Read only'}</span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
+
+        {/* QR Modal — polling only runs while this is mounted */}
+        {selectedDeviceId !== null && (
+          <QRModal
+            deviceId={selectedDeviceId}
+            deviceName={selectedDevice?.name ?? `Device #${selectedDeviceId}`}
+            onClose={() => setSelectedDeviceId(null)}
+            onRefresh={() => handleOpenQr(selectedDeviceId)}
+          />
+        )}
+      </RoleGate>
+    </DashboardShell>
+  );
+}

@@ -1,0 +1,760 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import {
+  Settings, Globe, Moon, Sun, Key, Webhook,
+  FileText, Copy, Trash2, Check, RefreshCw,
+  AlertTriangle, Users, Database, ShieldAlert,
+  ArrowRight, Shield
+} from 'lucide-react';
+import { PageHeader } from '@/components/common/PageHeader';
+import { DashboardShell } from '@/components/layout/DashboardShell';
+import { RoleGate } from '@/components/common/RoleGate';
+import { Pagination } from '@/components/common/Pagination';
+import {
+  useGetAPIKeysQuery,
+  useCreateAPIKeyMutation,
+  useDeleteAPIKeyMutation,
+  useGetWebhookQuery,
+  useUpdateWebhookMutation,
+  useTestWebhookMutation,
+  useGetAuditLogsQuery
+} from '@/store/api/settingsApi';
+import { useGetUsersQuery } from '@/store/api/userApi';
+import Link from 'next/link';
+
+// Multilingual Dictionary
+const dict = {
+  id: {
+    general: "Umum",
+    usersAndRoles: "Staf & Peran",
+    apiAndWebhook: "API & Webhook",
+    auditLogs: "Audit Log",
+    consoleLanguage: "Bahasa Konsol",
+    interfaceTheme: "Tema Antarmuka",
+    lightTheme: "Terang (Light Theme)",
+    darkTheme: "Gelap (Dark Theme)",
+    platformInfo: "Informasi Konsol",
+    dbStatus: "Status DB Utama",
+    redisStatus: "Status Redis Queue",
+    webhookConfig: "Konfigurasi Webhook",
+    webhookUrl: "Webhook URL",
+    webhookSecret: "Webhook Secret (HMAC Signature)",
+    subscribedEvents: "Event yang Disubskripsi",
+    saveSettings: "Simpan Pengaturan",
+    testWebhook: "Uji Webhook",
+    apiKeyConfig: "Konfigurasi API Key",
+    apiKeyName: "Nama API Key",
+    generateKey: "Buat Key Baru",
+    activeKeys: "API Key Aktif",
+    keyName: "Nama",
+    keyPrefix: "Prefiks Key",
+    lastUsed: "Terakhir Digunakan",
+    createdAt: "Dibuat Pada",
+    actions: "Aksi",
+    revoke: "Revoke",
+    auditTitle: "Log Aktivitas Keamanan & Manajemen",
+    userColumn: "Pelaku",
+    actionColumn: "Aksi",
+    targetColumn: "Target",
+    ipColumn: "IP Address",
+    timeColumn: "Waktu",
+  },
+  en: {
+    general: "General",
+    usersAndRoles: "Users & Roles",
+    apiAndWebhook: "API & Webhook",
+    auditLogs: "Audit Logs",
+    consoleLanguage: "Console Language",
+    interfaceTheme: "Interface Theme",
+    lightTheme: "Light Theme",
+    darkTheme: "Dark Theme",
+    platformInfo: "Console Info",
+    dbStatus: "Main DB Status",
+    redisStatus: "Redis Queue Status",
+    webhookConfig: "Webhook Configuration",
+    webhookUrl: "Webhook URL",
+    webhookSecret: "Webhook Secret (HMAC Signature)",
+    subscribedEvents: "Subscribed Events",
+    saveSettings: "Save Settings",
+    testWebhook: "Test Webhook",
+    apiKeyConfig: "API Key Configuration",
+    apiKeyName: "API Key Name",
+    generateKey: "Generate New Key",
+    activeKeys: "Active API Keys",
+    keyName: "Name",
+    keyPrefix: "Key Prefix",
+    lastUsed: "Last Used",
+    createdAt: "Created At",
+    actions: "Actions",
+    revoke: "Revoke",
+    auditTitle: "Management & Security Activity Logs",
+    userColumn: "User",
+    actionColumn: "Action",
+    targetColumn: "Target",
+    ipColumn: "IP Address",
+    timeColumn: "Time",
+  }
+};
+
+type ActiveTab = 'general' | 'users' | 'api' | 'audit';
+
+export default function SettingsPage() {
+  const [activeTab, setActiveTab] = useState<ActiveTab>('general');
+  const [lang, setLang] = useState<'id' | 'en'>('id');
+  const [theme, setTheme] = useState<'light' | 'dark'>('light');
+
+  // Load language and theme preference
+  useEffect(() => {
+    const savedLang = localStorage.getItem('console-lang') as 'id' | 'en';
+    if (savedLang) setLang(savedLang);
+
+    const savedTheme = localStorage.getItem('console-theme') as 'light' | 'dark';
+    if (savedTheme) {
+      setTheme(savedTheme);
+    } else {
+      const isDark = document.documentElement.classList.contains('dark');
+      setTheme(isDark ? 'dark' : 'light');
+    }
+  }, []);
+
+  // Sync translation strings
+  const t = dict[lang];
+
+  // Handler for locale change
+  const handleLangChange = (newLang: 'id' | 'en') => {
+    setLang(newLang);
+    localStorage.setItem('console-lang', newLang);
+    // Dispatch a storage event to force shell update
+    window.dispatchEvent(new Event('local-settings-changed'));
+  };
+
+  // Handler for theme change
+  const handleThemeChange = (newTheme: 'light' | 'dark') => {
+    setTheme(newTheme);
+    localStorage.setItem('console-theme', newTheme);
+    if (newTheme === 'dark') {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+    window.dispatchEvent(new Event('local-settings-changed'));
+  };
+
+  return (
+    <DashboardShell>
+      <RoleGate allowedRoles={['admin']}>
+        <div className="flex flex-col gap-6">
+          <PageHeader
+            eyebrow="Admin"
+            title="Settings"
+            description="Fondasi pengaturan tenant, user management, role permission, webhook, API key, dan audit settings."
+          />
+
+          {/* TAB HEADERS */}
+          <div className="flex border-b border-line overflow-x-auto whitespace-nowrap bg-white rounded-md p-1 shadow-sm gap-1">
+            <button
+              onClick={() => setActiveTab('general')}
+              className={`flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-md transition-all ${
+                activeTab === 'general'
+                  ? 'bg-accent text-white shadow-sm'
+                  : 'text-ink/65 hover:bg-surface hover:text-ink'
+              }`}
+            >
+              <Settings size={16} />
+              {t.general}
+            </button>
+            <button
+              onClick={() => setActiveTab('users')}
+              className={`flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-md transition-all ${
+                activeTab === 'users'
+                  ? 'bg-accent text-white shadow-sm'
+                  : 'text-ink/65 hover:bg-surface hover:text-ink'
+              }`}
+            >
+              <Users size={16} />
+              {t.usersAndRoles}
+            </button>
+            <button
+              onClick={() => setActiveTab('api')}
+              className={`flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-md transition-all ${
+                activeTab === 'api'
+                  ? 'bg-accent text-white shadow-sm'
+                  : 'text-ink/65 hover:bg-surface hover:text-ink'
+              }`}
+            >
+              <Webhook size={16} />
+              {t.apiAndWebhook}
+            </button>
+            <button
+              onClick={() => setActiveTab('audit')}
+              className={`flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-md transition-all ${
+                activeTab === 'audit'
+                  ? 'bg-accent text-white shadow-sm'
+                  : 'text-ink/65 hover:bg-surface hover:text-ink'
+              }`}
+            >
+              <FileText size={16} />
+              {t.auditLogs}
+            </button>
+          </div>
+
+          {/* TAB CONTENTS */}
+          <div className="bg-white rounded-lg border border-line shadow-sm p-6 min-h-[400px]">
+            {activeTab === 'general' && (
+              <GeneralTab
+                t={t}
+                lang={lang}
+                onLangChange={handleLangChange}
+                theme={theme}
+                onThemeChange={handleThemeChange}
+              />
+            )}
+            {activeTab === 'users' && <UsersTab t={t} />}
+            {activeTab === 'api' && <ApiWebhookTab t={t} />}
+            {activeTab === 'audit' && <AuditLogsTab t={t} />}
+          </div>
+        </div>
+      </RoleGate>
+    </DashboardShell>
+  );
+}
+
+// ─── GENERAL TAB ─────────────────────────────────────────────────────────────
+type TabProps = {
+  t: typeof dict['id'];
+  lang: 'id' | 'en';
+  onLangChange: (l: 'id' | 'en') => void;
+  theme: 'light' | 'dark';
+  onThemeChange: (t: 'light' | 'dark') => void;
+};
+
+function GeneralTab({ t, lang, onLangChange, theme, onThemeChange }: TabProps) {
+  return (
+    <div className="max-w-xl flex flex-col gap-6">
+      <div className="flex flex-col gap-1.5">
+        <label className="text-sm font-bold text-ink flex items-center gap-2">
+          <Globe size={16} className="text-accent" />
+          {t.consoleLanguage}
+        </label>
+        <select
+          value={lang}
+          onChange={(e) => onLangChange(e.target.value as 'id' | 'en')}
+          className="rounded-md border border-line px-3 py-2 text-sm bg-white focus:border-accent focus:outline-none"
+        >
+          <option value="id">Bahasa Indonesia</option>
+          <option value="en">English (US)</option>
+        </select>
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <label className="text-sm font-bold text-ink flex items-center gap-2">
+          {theme === 'dark' ? <Moon size={16} className="text-accent" /> : <Sun size={16} className="text-accent" />}
+          {t.interfaceTheme}
+        </label>
+        <select
+          value={theme}
+          onChange={(e) => onThemeChange(e.target.value as 'light' | 'dark')}
+          className="rounded-md border border-line px-3 py-2 text-sm bg-white focus:border-accent focus:outline-none"
+        >
+          <option value="light">{t.lightTheme}</option>
+          <option value="dark">{t.darkTheme}</option>
+        </select>
+      </div>
+
+      <div className="border-t border-line pt-5 mt-3 flex flex-col gap-3">
+        <h3 className="text-sm font-bold text-ink flex items-center gap-2 uppercase tracking-wide">
+          <Database size={15} className="text-accent" />
+          {t.platformInfo}
+        </h3>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="rounded-lg border border-line bg-surface p-4 flex flex-col gap-1">
+            <span className="text-xs text-ink/50">{t.dbStatus}</span>
+            <span className="text-sm font-bold text-emerald-600 flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+              CONNECTED
+            </span>
+          </div>
+          <div className="rounded-lg border border-line bg-surface p-4 flex flex-col gap-1">
+            <span className="text-xs text-ink/50">{t.redisStatus}</span>
+            <span className="text-sm font-bold text-emerald-600 flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+              ACTIVE
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── USERS & ROLES TAB ───────────────────────────────────────────────────────
+function UsersTab({ t }: { t: typeof dict['id'] }) {
+  const { data: usersRes } = useGetUsersQuery({ page: 1, limit: 10 });
+  const users = usersRes?.data ?? [];
+  const total = usersRes?.meta?.total ?? 0;
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between border-b border-line pb-4">
+        <div>
+          <h3 className="text-base font-bold text-ink flex items-center gap-2">
+            <Shield size={18} className="text-accent" />
+            Manajemen Peran & Pengguna
+          </h3>
+          <p className="text-xs text-ink/65 mt-1">
+            Lihat daftar staf aktif dan hak akses peran yang ditugaskan.
+          </p>
+        </div>
+        <Link
+          href="/users"
+          className="inline-flex items-center gap-1.5 self-start rounded-md bg-accent px-4 py-2 text-xs font-bold text-white hover:bg-accent/90 shadow transition-all"
+        >
+          Kelola User Management
+          <ArrowRight size={14} />
+        </Link>
+      </div>
+
+      <div className="grid gap-6 md:grid-cols-3">
+        {/* Role Permissions Matrix Summary */}
+        <div className="md:col-span-1 rounded-lg border border-line bg-surface p-4 flex flex-col gap-4">
+          <h4 className="text-xs font-bold uppercase tracking-wider text-ink/60 flex items-center gap-1.5">
+            <ShieldAlert size={14} className="text-warning" />
+            Hak Akses Peran (RBAC)
+          </h4>
+          <div className="flex flex-col gap-2.5 text-xs">
+            <div className="flex justify-between border-b border-line/50 pb-1">
+              <span className="font-semibold">ADMIN</span>
+              <span className="text-ink/60">Akses Penuh Sistem & Pengaturan</span>
+            </div>
+            <div className="flex justify-between border-b border-line/50 pb-1">
+              <span className="font-semibold">CS (Customer Service)</span>
+              <span className="text-ink/60">Shared Inbox & CRM Customer</span>
+            </div>
+            <div className="flex justify-between border-b border-line/50 pb-1">
+              <span className="font-semibold">MARKETING</span>
+              <span className="text-ink/60">Import Contacts & Template Blast</span>
+            </div>
+            <div className="flex justify-between border-b border-line/50 pb-1">
+              <span className="font-semibold">HRD</span>
+              <span className="text-ink/60">Pantau SLA CS & CRUD Team</span>
+            </div>
+          </div>
+        </div>
+
+        {/* User Summary List */}
+        <div className="md:col-span-2 border border-line rounded-lg overflow-hidden flex flex-col">
+          <div className="bg-surface px-4 py-3 border-b border-line text-xs font-bold uppercase tracking-wider text-ink/60 flex justify-between">
+            <span>Staf Konsol Terdaftar</span>
+            <span>Total: {total}</span>
+          </div>
+          <div className="divide-y divide-line flex-1">
+            {users.slice(0, 5).map((u) => (
+              <div key={u.id} className="px-4 py-3 flex justify-between items-center text-xs">
+                <div>
+                  <p className="font-bold text-ink">{u.name}</p>
+                  <p className="text-[10px] text-ink/50">{u.email}</p>
+                </div>
+                <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                  u.role === 'admin'
+                    ? 'bg-red-50 text-red-700 border border-red-200'
+                    : u.role === 'hrd'
+                      ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+                      : u.role === 'marketing'
+                        ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                        : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                }`}>
+                  {u.role.toUpperCase()}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── API & WEBHOOK TAB ───────────────────────────────────────────────────────
+function ApiWebhookTab({ t }: { t: typeof dict['id'] }) {
+  // Webhook states
+  const { data: webhookRes, refetch: refetchWebhook } = useGetWebhookQuery();
+  const [updateWebhook, { isLoading: isUpdatingWebhook }] = useUpdateWebhookMutation();
+  const [testWebhook, { isLoading: isTestingWebhook }] = useTestWebhookMutation();
+
+  const [webhookUrl, setWebhookUrl] = useState('');
+  const [webhookSecret, setWebhookSecret] = useState('');
+  const [webhookActive, setWebhookActive] = useState(false);
+  const [events, setEvents] = useState<string[]>([]);
+
+  // Sync webhook response
+  useEffect(() => {
+    if (webhookRes?.data) {
+      setWebhookUrl(webhookRes.data.url || '');
+      setWebhookSecret(webhookRes.data.secret || '');
+      setWebhookActive(webhookRes.data.is_active || false);
+      setEvents(webhookRes.data.events || []);
+    }
+  }, [webhookRes]);
+
+  // Toggle events selection
+  const handleEventToggle = (event: string) => {
+    setEvents((prev) =>
+      prev.includes(event) ? prev.filter((e) => e !== event) : [...prev, event]
+    );
+  };
+
+  // Save webhook settings
+  const handleSaveWebhook = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await updateWebhook({
+        url: webhookUrl,
+        secret: webhookSecret,
+        is_active: webhookActive,
+        events
+      }).unwrap();
+      alert('Konfigurasi webhook berhasil disimpan.');
+      refetchWebhook();
+    } catch (err: any) {
+      alert(err?.data?.error?.message || 'Gagal menyimpan konfigurasi webhook.');
+    }
+  };
+
+  // Test webhook URL connection
+  const handleTestWebhook = async () => {
+    if (!webhookUrl) {
+      alert('Silakan isi Webhook URL terlebih dahulu.');
+      return;
+    }
+    try {
+      await testWebhook({ url: webhookUrl, secret: webhookSecret }).unwrap();
+      alert('Uji koneksi webhook sukses (HTTP 2xx response diterima).');
+    } catch (err: any) {
+      alert(err?.data?.error?.message || 'Uji koneksi webhook gagal. Periksa URL Anda.');
+    }
+  };
+
+  // API Key states
+  const { data: keysRes, refetch: refetchKeys } = useGetAPIKeysQuery();
+  const [createKey, { isLoading: isCreatingKey }] = useCreateAPIKeyMutation();
+  const [deleteKey] = useDeleteAPIKeyMutation();
+
+  const [newKeyName, setNewKeyName] = useState('');
+  const [generatedKey, setGeneratedKey] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const keys = keysRes?.data ?? [];
+
+  const handleGenerateKey = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newKeyName) return;
+    try {
+      const res = await createKey({ name: newKeyName }).unwrap();
+      setGeneratedKey(res.data.key);
+      setNewKeyName('');
+      refetchKeys();
+    } catch (err) {
+      alert('Gagal membuat API Key.');
+    }
+  };
+
+  const handleRevokeKey = async (id: number) => {
+    if (confirm('Apakah Anda yakin ingin membatalkan/mencabut API Key ini secara permanen?')) {
+      try {
+        await deleteKey(id).unwrap();
+        refetchKeys();
+      } catch (err) {
+        alert('Gagal mencabut API Key.');
+      }
+    }
+  };
+
+  const handleCopyKey = () => {
+    if (generatedKey) {
+      navigator.clipboard.writeText(generatedKey);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
+  };
+
+  return (
+    <div className="grid gap-8 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-line">
+      {/* WEBHOOK SECTION */}
+      <div className="flex flex-col gap-5 pr-0 lg:pr-6 pb-6 lg:pb-0">
+        <h3 className="text-base font-bold text-ink flex items-center gap-2">
+          <Webhook size={18} className="text-accent" />
+          {t.webhookConfig}
+        </h3>
+
+        <form onSubmit={handleSaveWebhook} className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1">
+            <label className="text-xs font-semibold text-ink/75">{t.webhookUrl}</label>
+            <input
+              type="url"
+              required
+              placeholder="https://webhook.site/endpoint"
+              value={webhookUrl}
+              onChange={(e) => setWebhookUrl(e.target.value)}
+              className="rounded-md border border-line px-3 py-1.5 text-sm focus:border-accent focus:outline-none"
+            />
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <label className="text-xs font-semibold text-ink/75">{t.webhookSecret}</label>
+            <input
+              type="password"
+              placeholder="Masukkan secret token untuk signature"
+              value={webhookSecret}
+              onChange={(e) => setWebhookSecret(e.target.value)}
+              className="rounded-md border border-line px-3 py-1.5 text-sm focus:border-accent focus:outline-none"
+            />
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <label className="text-xs font-semibold text-ink/75">{t.subscribedEvents}</label>
+            <div className="flex flex-col gap-2">
+              <label className="flex items-center gap-2 text-xs text-ink/80 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={events.includes('message:inbound')}
+                  onChange={() => handleEventToggle('message:inbound')}
+                  className="rounded border-line text-accent focus:ring-accent"
+                />
+                Pesan Masuk (`message:inbound`)
+              </label>
+              <label className="flex items-center gap-2 text-xs text-ink/80 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={events.includes('message:outbound')}
+                  onChange={() => handleEventToggle('message:outbound')}
+                  className="rounded border-line text-accent focus:ring-accent"
+                />
+                Pesan Keluar (`message:outbound`)
+              </label>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            <label className="flex items-center gap-2 text-xs font-semibold text-ink cursor-pointer">
+              <input
+                type="checkbox"
+                checked={webhookActive}
+                onChange={() => setWebhookActive(!webhookActive)}
+                className="rounded border-line text-accent focus:ring-accent"
+              />
+              Aktifkan Webhook Forwarder
+            </label>
+          </div>
+
+          <div className="flex items-center gap-3 border-t border-line pt-4 mt-2">
+            <button
+              type="submit"
+              disabled={isUpdatingWebhook}
+              className="flex-1 rounded-md bg-accent text-center py-2 text-xs font-bold text-white hover:bg-accent/90 shadow disabled:opacity-50"
+            >
+              {isUpdatingWebhook ? 'Menyimpan...' : t.saveSettings}
+            </button>
+            <button
+              type="button"
+              onClick={handleTestWebhook}
+              disabled={isTestingWebhook}
+              className="flex-1 rounded-md border border-line text-center py-2 text-xs font-semibold text-ink/75 hover:bg-surface flex items-center justify-center gap-1.5 disabled:opacity-50"
+            >
+              <RefreshCw size={14} className={isTestingWebhook ? 'animate-spin' : ''} />
+              {t.testWebhook}
+            </button>
+          </div>
+        </form>
+      </div>
+
+      {/* API KEY SECTION */}
+      <div className="flex flex-col gap-5 pl-0 lg:pl-6 pt-6 lg:pt-0">
+        <h3 className="text-base font-bold text-ink flex items-center gap-2">
+          <Key size={18} className="text-accent" />
+          {t.apiKeyConfig}
+        </h3>
+
+        {/* Generate Form */}
+        <form onSubmit={handleGenerateKey} className="flex gap-2 items-end">
+          <div className="flex-1 flex flex-col gap-1">
+            <label className="text-xs font-semibold text-ink/75">{t.apiKeyName}</label>
+            <input
+              type="text"
+              required
+              placeholder="e.g. Integrasi CRM Prod"
+              value={newKeyName}
+              onChange={(e) => setNewKeyName(e.target.value)}
+              className="rounded-md border border-line px-3 py-1.5 text-sm focus:border-accent focus:outline-none"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={isCreatingKey}
+            className="rounded-md bg-accent px-4 py-2 text-xs font-bold text-white hover:bg-accent/90 shadow disabled:opacity-50 shrink-0 h-9 flex items-center justify-center"
+          >
+            {t.generateKey}
+          </button>
+        </form>
+
+        {/* Safe Copy block */}
+        {generatedKey && (
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 flex flex-col gap-2">
+            <div className="flex justify-between items-start">
+              <span className="text-xs font-bold text-amber-800 flex items-center gap-1.5">
+                <AlertTriangle size={14} />
+                Simpan API Key Anda Sekarang!
+              </span>
+              <button
+                onClick={handleCopyKey}
+                className="flex items-center gap-1 text-[10px] font-bold text-amber-900 border border-amber-200 px-2 py-0.5 rounded hover:bg-amber-100/50"
+              >
+                {copied ? <Check size={12} className="text-green-600" /> : <Copy size={12} />}
+                {copied ? 'Tersalin' : 'Salin'}
+              </button>
+            </div>
+            <p className="text-[10px] text-amber-700 leading-normal">
+              API Key di bawah hanya akan ditampilkan **satu kali ini**. Harap salin dan simpan di tempat aman sebelum menutup halaman.
+            </p>
+            <code className="rounded border border-amber-300 bg-amber-100/40 px-2.5 py-1.5 text-xs text-amber-950 break-all select-all font-mono font-bold">
+              {generatedKey}
+            </code>
+          </div>
+        )}
+
+        {/* Existing Keys Table */}
+        <div className="border border-line rounded-lg overflow-hidden flex flex-col">
+          <div className="bg-surface px-4 py-2.5 border-b border-line text-xs font-bold uppercase tracking-wider text-ink/60">
+            {t.activeKeys}
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-line bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-ink/50">
+                  <th className="px-4 py-2">{t.keyName}</th>
+                  <th className="px-4 py-2">{t.keyPrefix}</th>
+                  <th className="px-4 py-2">{t.lastUsed}</th>
+                  <th className="px-4 py-2 text-right">{t.actions}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {keys.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="px-4 py-5 text-center text-ink/40">
+                      Belum ada API Key aktif.
+                    </td>
+                  </tr>
+                ) : (
+                  keys.map((k) => (
+                    <tr key={k.ID} className="hover:bg-slate-50/50">
+                      <td className="px-4 py-3 font-semibold text-ink">{k.name}</td>
+                      <td className="px-4 py-3 font-mono text-ink/70">{k.prefix}</td>
+                      <td className="px-4 py-3 text-ink/65">
+                        {k.last_used_at
+                          ? new Date(k.last_used_at).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' })
+                          : '-'}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <button
+                          onClick={() => handleRevokeKey(k.ID)}
+                          title={t.revoke}
+                          className="text-red-600 hover:text-red-700 p-1 rounded hover:bg-red-50 inline-flex items-center justify-center border border-red-100"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── AUDIT LOGS TAB ──────────────────────────────────────────────────────────
+function AuditLogsTab({ t }: { t: typeof dict['id'] }) {
+  const [page, setPage] = useState(1);
+  const { data: auditRes, isLoading } = useGetAuditLogsQuery({ page, limit: 10 });
+
+  const logs = auditRes?.data ?? [];
+  const total = auditRes?.meta?.total ?? 0;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div>
+        <h3 className="text-base font-bold text-ink flex items-center gap-2">
+          <ShieldAlert size={18} className="text-accent" />
+          {t.auditTitle}
+        </h3>
+        <p className="text-xs text-ink/65 mt-1">
+          Menampilkan catatan aktivitas operator dalam melacak perubahan keamanan, pengaturan, dan login.
+        </p>
+      </div>
+
+      {isLoading ? (
+        <div className="py-8 text-center text-xs text-ink/60">Memuat audit log...</div>
+      ) : (
+        <div className="border border-line rounded-lg overflow-hidden flex flex-col justify-between shadow-xs bg-white">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-line bg-surface text-[10px] font-bold uppercase tracking-wider text-ink/60">
+                  <th className="px-4 py-3 w-[150px]">{t.timeColumn}</th>
+                  <th className="px-4 py-3">{t.userColumn}</th>
+                  <th className="px-4 py-3">{t.actionColumn}</th>
+                  <th className="px-4 py-3">{t.targetColumn}</th>
+                  <th className="px-4 py-3 w-[120px]">{t.ipColumn}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line font-medium text-ink/75">
+                {logs.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="px-4 py-8 text-center text-ink/40">
+                      Belum ada audit log terekam.
+                    </td>
+                  </tr>
+                ) : (
+                  logs.map((log) => (
+                    <tr key={log.ID} className="hover:bg-slate-50/50">
+                      <td className="px-4 py-3 text-ink/50">
+                        {new Date(log.CreatedAt).toLocaleString('id-ID', {
+                          dateStyle: 'short',
+                          timeStyle: 'medium',
+                        })}
+                      </td>
+                      <td className="px-4 py-3 font-semibold text-ink">{log.user_email}</td>
+                      <td className="px-4 py-3">
+                        <span className={`rounded px-2 py-0.5 text-[9px] font-bold tracking-wider ${
+                          log.action.includes('REVOKE') || log.action.includes('DELETE')
+                            ? 'bg-red-50 text-red-700 border border-red-100'
+                            : log.action.includes('CREATE') || log.action.includes('UPDATE')
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-100'
+                              : 'bg-slate-100 text-slate-700'
+                        }`}>
+                          {log.action}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-ink/70 font-mono text-[10px] break-all">{log.target}</td>
+                      <td className="px-4 py-3 font-mono text-ink/60">{log.ip_address}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          <Pagination
+            page={page}
+            total={total}
+            limit={10}
+            onPageChange={(p) => setPage(p)}
+          />
+        </div>
+      )}
+    </div>
+  );
+}

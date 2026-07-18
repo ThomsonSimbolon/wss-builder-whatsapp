@@ -1,0 +1,346 @@
+package contact
+
+import (
+	"errors"
+	"fmt"
+	"net/http"
+	"strconv"
+
+	"github.com/gin-gonic/gin"
+	"github.com/wss-builder/backend/pkg/logger"
+	"github.com/wss-builder/backend/pkg/middleware"
+	"github.com/wss-builder/backend/pkg/response"
+	"github.com/wss-builder/backend/pkg/validator"
+	"go.uber.org/zap"
+)
+
+// ─── Response DTO ─────────────────────────────────────────────────────────────
+
+// ContactResponse is the JSON shape sent to the frontend.
+// It bridges the backend Contact model to what the frontend contactApi.ts expects:
+//   - id as string (frontend uses string IDs)
+//   - phoneNumber (camelCase, not "phone")
+//   - labels, optOut, customFields — Phase 2 features, returned as safe empty defaults
+type ContactResponse struct {
+	ID           string                 `json:"id"`
+	Name         string                 `json:"name"`
+	PhoneNumber  string                 `json:"phoneNumber"`
+	Email        string                 `json:"email,omitempty"`
+	Notes        string                 `json:"notes,omitempty"`
+	Source       string                 `json:"source"`
+	OptOut       bool                   `json:"optOut"`
+	Labels       []labelDTO             `json:"labels"`        // always array, never null
+	CustomFields map[string]interface{} `json:"customFields"` // always object, never null
+}
+
+type labelDTO struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Color string `json:"color"`
+}
+
+// toResponse converts a Contact model to the frontend-compatible ContactResponse.
+func toResponse(c *Contact) ContactResponse {
+	return ContactResponse{
+		ID:           fmt.Sprintf("%d", c.ID),
+		Name:         c.Name,
+		PhoneNumber:  c.Phone,
+		Email:        c.Email,
+		Notes:        c.Notes,
+		Source:       c.Source,
+		OptOut:       false,                   // Phase 2
+		Labels:       []labelDTO{},            // Phase 2 — empty slice, never null
+		CustomFields: map[string]interface{}{}, // Phase 2 — empty map, never null
+	}
+}
+
+// toResponseList converts a slice of Contact to []ContactResponse.
+func toResponseList(contacts []Contact) []ContactResponse {
+	out := make([]ContactResponse, len(contacts))
+	for i := range contacts {
+		out[i] = toResponse(&contacts[i])
+	}
+	return out
+}
+
+// Handler holds dependencies for contact HTTP handlers.
+type Handler struct {
+	svc *Service
+}
+
+// NewHandler creates a new contact handler.
+func NewHandler(svc *Service) *Handler {
+	return &Handler{svc: svc}
+}
+
+// ─── Request DTOs ─────────────────────────────────────────────────────────────
+
+type createContactRequest struct {
+	Name        string `json:"name"        binding:"required,min=1,max=255"`
+	Phone       string `json:"phone"`       // legacy field name
+	PhoneNumber string `json:"phoneNumber"` // camelCase used by frontend
+	Email       string `json:"email"        binding:"omitempty,email"`
+	Notes       string `json:"notes"`
+	Labels      []string `json:"labels"`  // Phase 2 — accepted but not persisted yet
+}
+
+// resolvePhone returns whichever of phone/phoneNumber is set (frontend sends phoneNumber).
+func (r createContactRequest) resolvePhone() string {
+	if r.PhoneNumber != "" {
+		return r.PhoneNumber
+	}
+	return r.Phone
+}
+
+type updateContactRequest struct {
+	Name  *string `json:"name"  binding:"omitempty,min=1,max=255"`
+	Phone *string `json:"phone"`
+	Email *string `json:"email" binding:"omitempty,email"`
+	Notes *string `json:"notes"`
+}
+
+// ─── Handlers ─────────────────────────────────────────────────────────────────
+
+func (h *Handler) List(c *gin.Context) {
+	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
+	perPage, _ := strconv.Atoi(c.DefaultQuery("per_page", "20"))
+	if page < 1 { page = 1 }
+	if perPage < 1 || perPage > 100 { perPage = 20 }
+
+	contacts, total, err := h.svc.List(ListParams{
+		Page:    page,
+		PerPage: perPage,
+		Search:  c.Query("search"),
+	})
+	if err != nil {
+		response.InternalError(c)
+		return
+	}
+	response.SuccessList(c, toResponseList(contacts), response.Meta{Page: page, PerPage: perPage, Total: total})
+}
+
+func (h *Handler) GetByID(c *gin.Context) {
+	id, err := parseID(c)
+	if err != nil {
+		response.BadRequest(c, "Invalid contact ID")
+		return
+	}
+
+	contact, err := h.svc.GetByID(id)
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			response.NotFound(c, "Contact")
+			return
+		}
+		response.InternalError(c)
+		return
+	}
+	resDto := toResponse(contact)
+	response.Success(c, resDto)
+}
+
+func (h *Handler) Create(c *gin.Context) {
+	var req createContactRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.ValidationError(c, validator.ExtractErrors(err))
+		return
+	}
+
+	phone := req.resolvePhone()
+	if phone == "" {
+		response.ValidationError(c, map[string]string{"phoneNumber": "phone number is required"})
+		return
+	}
+
+	creatorID := middleware.GetUserID(c)
+	var creatorPtr *uint
+	if creatorID > 0 {
+		creatorPtr = &creatorID
+	}
+
+	contact, err := h.svc.Create(CreateContactInput{
+		Name:        req.Name,
+		Phone:       phone,
+		Email:       req.Email,
+		Notes:       req.Notes,
+		CreatedByID: creatorPtr,
+	})
+	if err != nil {
+		if errors.Is(err, ErrPhoneTaken) {
+			response.Conflict(c, "Phone number is already registered")
+			return
+		}
+		response.InternalError(c)
+		return
+	}
+	resDto := toResponse(contact)
+	response.Created(c, resDto)
+}
+
+func (h *Handler) Update(c *gin.Context) {
+	id, err := parseID(c)
+	if err != nil {
+		response.BadRequest(c, "Invalid contact ID")
+		return
+	}
+
+	var req updateContactRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.ValidationError(c, validator.ExtractErrors(err))
+		return
+	}
+
+	contact, err := h.svc.Update(id, UpdateContactInput{
+		Name:  req.Name,
+		Phone: req.Phone,
+		Email: req.Email,
+		Notes: req.Notes,
+	})
+	if err != nil {
+		switch {
+		case errors.Is(err, ErrNotFound):
+			response.NotFound(c, "Contact")
+		case errors.Is(err, ErrPhoneTaken):
+			response.Conflict(c, "Phone number is already registered")
+		default:
+			response.InternalError(c)
+		}
+		return
+	}
+	resDto := toResponse(contact)
+	response.Success(c, resDto)
+}
+
+func (h *Handler) Delete(c *gin.Context) {
+	id, err := parseID(c)
+	if err != nil {
+		response.BadRequest(c, "Invalid contact ID")
+		return
+	}
+
+	if err := h.svc.Delete(id); err != nil {
+		if errors.Is(err, ErrNotFound) {
+			response.NotFound(c, "Contact")
+			return
+		}
+		response.InternalError(c)
+		return
+	}
+	response.SuccessWithMessage(c, nil, "Contact deleted successfully")
+}
+
+// Import handles both CSV and Excel file uploads.
+// Detects format from the uploaded file's Content-Type or extension.
+func (h *Handler) Import(c *gin.Context) {
+	file, header, err := c.Request.FormFile("file")
+	if err != nil {
+		response.BadRequest(c, "File is required (field name: file)")
+		return
+	}
+	defer file.Close()
+
+	ct := header.Header.Get("Content-Type")
+	filename := header.Filename
+
+	var result *ImportResult
+
+	creatorID := middleware.GetUserID(c)
+
+	switch {
+	case ct == "text/csv" || hasExtension(filename, ".csv"):
+		result, err = h.svc.ImportCSV(file, creatorID)
+	case ct == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" || hasExtension(filename, ".xlsx"):
+		result, err = h.svc.ImportExcel(file, creatorID)
+	default:
+		response.BadRequest(c, "Unsupported file format. Use .csv or .xlsx")
+		return
+	}
+
+	if err != nil {
+		response.Error(c, http.StatusUnprocessableEntity, "IMPORT_ERROR", err.Error())
+		return
+	}
+
+	response.Success(c, result)
+}
+
+// Export streams all contacts as a CSV file download.
+func (h *Handler) Export(c *gin.Context) {
+	data, err := h.svc.ExportCSV()
+	if err != nil {
+		response.InternalError(c)
+		return
+	}
+
+	c.Header("Content-Disposition", "attachment; filename=contacts.csv")
+	c.Header("Content-Type", "text/csv")
+	c.Data(http.StatusOK, "text/csv", data)
+}
+
+// RegisterRoutes registers all contact management routes.
+func (h *Handler) RegisterRoutes(rg *gin.RouterGroup, authMW gin.HandlerFunc, adminOnly gin.HandlerFunc, adminOrCS gin.HandlerFunc) {
+	// All authenticated roles (admin, cs, marketing, hrd) can view contacts
+	contacts := rg.Group("/contacts", authMW)
+	{
+		contacts.GET("", h.List)
+		contacts.GET("/:id", h.GetByID)
+		contacts.GET("/export", h.Export)
+
+		// Create, edit, and import are restricted to admin, marketing, and hrd
+		writeMW := middleware.RequireRole(middleware.RoleAdmin, middleware.RoleMarketing, middleware.RoleHRD)
+		contacts.POST("", writeMW, h.Create)
+		contacts.PUT("/:id", writeMW, h.Update)
+		contacts.POST("/import", writeMW, h.Import)
+
+		// Send message (manual) - restricted to Marketing role only
+		marketingOnly := middleware.RequireRole(middleware.RoleMarketing)
+		contacts.POST("/:id/send", marketingOnly, h.SendManualMessage)
+
+		// Deleting contacts is restricted to admin only
+		contacts.DELETE("/:id", adminOnly, h.Delete)
+	}
+}
+
+// SendManualMessage parses input and triggers a manual template message to the contact.
+func (h *Handler) SendManualMessage(c *gin.Context) {
+	contactID, err := parseID(c)
+	if err != nil {
+		response.ValidationError(c, map[string]string{"id": "Invalid contact ID"})
+		return
+	}
+
+	var req struct {
+		DeviceID   uint `json:"deviceId" binding:"required"`
+		TemplateID uint `json:"templateId" binding:"required"`
+	}
+
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.ValidationError(c, validator.ExtractErrors(err))
+		return
+	}
+
+	if err := h.svc.SendManualTemplateMessage(c.Request.Context(), contactID, req.DeviceID, req.TemplateID); err != nil {
+		logger.Error("contact.handler: send manual message failed", zap.Error(err))
+		response.InternalError(c)
+		return
+	}
+
+	response.Success(c, gin.H{"message": "Pesan berhasil dikirim"})
+}
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+
+func parseID(c *gin.Context) (uint, error) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
+	if err != nil {
+		return 0, err
+	}
+	return uint(id), nil
+}
+
+func hasExtension(filename, ext string) bool {
+	if len(filename) < len(ext) {
+		return false
+	}
+	return filename[len(filename)-len(ext):] == ext
+}

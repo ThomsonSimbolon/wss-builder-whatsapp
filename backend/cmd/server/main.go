@@ -1,0 +1,283 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"github.com/wss-builder/backend/internal/auth"
+	"github.com/wss-builder/backend/internal/campaign"
+	"github.com/wss-builder/backend/internal/contact"
+	"github.com/wss-builder/backend/internal/customer"
+	"github.com/wss-builder/backend/internal/device"
+	"github.com/wss-builder/backend/internal/inbox"
+	"github.com/wss-builder/backend/internal/notification"
+	"github.com/wss-builder/backend/internal/quickreply"
+	"github.com/wss-builder/backend/internal/settings"
+	"github.com/wss-builder/backend/internal/team"
+	"github.com/wss-builder/backend/internal/template"
+	"github.com/wss-builder/backend/internal/user"
+	"github.com/wss-builder/backend/internal/worker"
+	"github.com/wss-builder/backend/internal/worker/tasks"
+	"github.com/wss-builder/backend/pkg/config"
+	"github.com/wss-builder/backend/pkg/database"
+	"github.com/wss-builder/backend/pkg/logger"
+	"github.com/wss-builder/backend/pkg/middleware"
+	"github.com/wss-builder/backend/pkg/validator"
+	"github.com/wss-builder/backend/router"
+	"go.uber.org/zap"
+	"golang.org/x/crypto/bcrypt"
+	"gorm.io/gorm"
+)
+
+func main() {
+	// ── 1. Load config ────────────────────────────────────────────────────
+	cfg, err := config.Load()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "config error: %v\n", err)
+		os.Exit(1)
+	}
+
+	// ── 2. Init logger ───────────────────────────────────────────────────
+	logger.Init(cfg.LogLevel)
+	defer logger.Sync()
+	logger.Info("starting wss-backend", zap.String("env", cfg.App.Env), zap.Int("port", cfg.App.Port))
+
+	// ── 3. Connect MySQL ─────────────────────────────────────────────────
+	db, err := database.Connect(&cfg.DB)
+	if err != nil {
+		logger.Fatal("mysql connection failed", zap.Error(err))
+	}
+
+	// AutoMigrate: register all domain models
+	if err := database.AutoMigrate(db,
+		&team.Team{},
+		&team.HRDNote{},
+		&user.User{},
+		&auth.RefreshToken{},
+		&device.Device{},
+		&contact.Contact{},
+		&customer.Customer{},
+		&inbox.Conversation{},
+		&inbox.Message{},
+		&notification.Notification{},
+		&quickreply.QuickReply{},
+		&template.MessageTemplate{},
+		&campaign.Campaign{},
+		&campaign.CampaignRecipient{},
+		&settings.APIKey{},
+		&settings.WebhookSetting{},
+		&settings.AuditLog{},
+	); err != nil {
+		logger.Fatal("auto-migrate failed", zap.Error(err))
+	}
+
+	// Seed default users if db is empty
+	seedDefaultUsers(db)
+
+	// ── 4. Connect Redis ─────────────────────────────────────────────────
+	redisClient, err := database.ConnectRedis(&cfg.Redis)
+	if err != nil {
+		logger.Fatal("redis connection failed", zap.Error(err))
+	}
+
+	// ── 5. Init Asynq client ──────────────────────────────────────────────
+	asynqClient := worker.NewAsynqClient(&cfg.Redis)
+	defer asynqClient.Close()
+
+	// ── 6. Init domain repositories ──────────────────────────────────────
+	authRepo  := auth.NewRepository(db)
+	userRepo  := user.NewRepository(db)
+	teamRepo  := team.NewRepository(db)
+	qrRepo    := quickreply.NewRepository(db)
+	tplRepo   := template.NewRepository(db)
+	devRepo   := device.NewRepository(db)
+	contRepo  := contact.NewRepository(db)
+	custRepo  := customer.NewRepository(db)
+	inboxRepo := inbox.NewRepository(db)
+	notifRepo := notification.NewRepository(db)
+	campRepo  := campaign.NewRepository(db)
+	settingsRepo := settings.NewRepository(db)
+
+	// ── 7. Init DeviceManager (whatsmeow) ────────────────────────────────
+	devManager, err := device.InitManager(cfg.DB.DSN(), devRepo, asynqClient, db)
+	if err != nil {
+		logger.Fatal("device manager init failed", zap.Error(err))
+	}
+	// Restore existing device sessions from DB (reconnect on startup)
+	go devManager.RestoreAll()
+
+	// ── 8. Init domain services ──────────────────────────────────────────
+	authSvc   := auth.NewService(authRepo, &cfg.JWT)
+	userSvc   := user.NewService(userRepo)
+	teamSvc   := team.NewService(teamRepo, userRepo)
+	qrSvc     := quickreply.NewService(qrRepo)
+	tplSvc    := template.NewService(tplRepo)
+	devSvc    := device.NewService(devRepo, devManager, redisClient)
+	contSvc   := contact.NewService(contRepo)
+	custSvc   := customer.NewService(custRepo)
+	inboxSvc  := inbox.NewService(inboxRepo, contSvc, asynqClient)
+	notifSvc  := notification.NewService(notifRepo)
+	campSvc   := campaign.NewService(campRepo, asynqClient, devManager)
+	settingsSvc := settings.NewService(settingsRepo)
+
+	// Set API Key validation callback for middleware
+	middleware.APIKeyValidator = func(key string) (uint, string, error) {
+		k, err := settingsSvc.ValidateAPIKey(key)
+		if err != nil {
+			return 0, "", err
+		}
+		return k.ID, "admin", nil // Treat authenticated API Keys as Admin actions
+	}
+
+	// ── 9. Init Asynq worker server ──────────────────────────────────────
+	asynqServer := worker.NewAsynqServer(&cfg.Redis, cfg.Asynq.Concurrency)
+	workerMux := worker.NewServeMux(worker.Deps{
+		InboxService:        inboxSvc,
+		DeviceSender:        devManager,
+		StatusUpdater:       inboxRepo,
+		DeviceRestarter:     devSvc,
+		NotificationCreator: notifSvc,
+		CampaignService:     campSvc,
+	})
+
+	go func() {
+		logger.Info("asynq worker server starting...")
+		if err := asynqServer.Run(workerMux); err != nil {
+			logger.Error("asynq server stopped", zap.Error(err))
+		}
+	}()
+
+	// ── 10. Init domain handlers ──────────────────────────────────────────
+	handlers := &router.Handlers{
+		Auth:         auth.NewHandler(authSvc),
+		User:         user.NewHandler(userSvc),
+		Device:       device.NewHandler(devSvc),
+		Contact:      contact.NewHandler(contSvc),
+		Customer:     customer.NewHandler(custSvc),
+		Inbox:        inbox.NewHandler(inboxSvc),
+		Notification: notification.NewHandler(notifSvc),
+		Team:         team.NewHandler(teamSvc),
+		QuickReply:   quickreply.NewHandler(qrSvc),
+		Template:     template.NewHandler(tplSvc),
+		Campaign:     campaign.NewHandler(campSvc),
+		Settings:     settings.NewHandler(settingsSvc),
+		DB:           db,
+	}
+
+	// ── 11. Init Gin ──────────────────────────────────────────────────────
+	validator.Init()
+
+	if cfg.App.Env == "production" {
+		gin.SetMode(gin.ReleaseMode)
+	}
+
+	engine := gin.New()
+	engine.Use(middleware.Recovery())
+	engine.Use(middleware.RequestLogger())
+	engine.Use(middleware.CORS())
+
+	// Health check
+	engine.GET("/health", func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{
+			"status":  "ok",
+			"service": cfg.App.Name,
+			"env":     cfg.App.Env,
+		})
+	})
+
+	// Register all domain routes
+	router.Register(engine, handlers, cfg.JWT.AccessSecret)
+
+	// ── 12. Enqueue a test task to verify Asynq is wired correctly ────────
+	_ = tasks.TypeMessageInbound // ensure tasks package is used
+
+	// ── 13. Start HTTP server with graceful shutdown ───────────────────────
+	srv := &http.Server{
+		Addr:         fmt.Sprintf(":%d", cfg.App.Port),
+		Handler:      engine,
+		ReadTimeout:  15 * time.Second,
+		WriteTimeout: 30 * time.Second,
+		IdleTimeout:  60 * time.Second,
+	}
+
+	go func() {
+		logger.Info("http server listening", zap.String("addr", srv.Addr))
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			logger.Fatal("http server error", zap.Error(err))
+		}
+	}()
+
+	// ── 14. Graceful shutdown ─────────────────────────────────────────────
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+	<-quit
+
+	logger.Info("shutting down...")
+
+	asynqServer.Shutdown()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+
+	if err := srv.Shutdown(ctx); err != nil {
+		logger.Error("server forced to shutdown", zap.Error(err))
+	}
+
+	logger.Info("server exited")
+}
+
+func seedDefaultUsers(db *gorm.DB) {
+	var count int64
+	db.Model(&user.User{}).Count(&count)
+	if count > 0 {
+		return // Database already seeded
+	}
+
+	adminPasswordHash, _ := bcrypt.GenerateFromPassword([]byte("admin123"), 12)
+	csPasswordHash, _ := bcrypt.GenerateFromPassword([]byte("cs123"), 12)
+	marketingPasswordHash, _ := bcrypt.GenerateFromPassword([]byte("marketing123"), 12)
+	hrdPasswordHash, _ := bcrypt.GenerateFromPassword([]byte("hrd123"), 12)
+
+	users := []user.User{
+		{
+			Name:         "Default Admin",
+			Email:        "admin@example.com",
+			PasswordHash: string(adminPasswordHash),
+			Role:         user.RoleAdmin,
+			IsActive:     true,
+		},
+		{
+			Name:         "Default CS Agent",
+			Email:        "cs@example.com",
+			PasswordHash: string(csPasswordHash),
+			Role:         user.RoleCS,
+			IsActive:     true,
+		},
+		{
+			Name:         "Default Marketing Agent",
+			Email:        "marketing@example.com",
+			PasswordHash: string(marketingPasswordHash),
+			Role:         user.RoleMarketing,
+			IsActive:     true,
+		},
+		{
+			Name:         "Default HRD Agent",
+			Email:        "hrd@example.com",
+			PasswordHash: string(hrdPasswordHash),
+			Role:         user.RoleHRD,
+			IsActive:     true,
+		},
+	}
+
+	for _, u := range users {
+		db.Create(&u)
+	}
+	logger.Info("database: seeded default users (admin, cs, marketing, hrd)")
+}

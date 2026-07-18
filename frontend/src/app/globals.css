@@ -1,0 +1,262 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+  --color-ink: 23 33 29;
+  --color-surface: 246 247 245;
+  --color-line: 216 221 214;
+  --color-accent: 21 122 91;
+}
+
+.dark {
+  color-scheme: dark;
+  --color-ink: 241 245 243;
+  --color-surface: 14 20 18;
+  --color-line: 54 70 64;
+  --color-accent: 25 158 118;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: rgb(var(--color-surface));
+  color: rgb(var(--color-ink));
+  font-family: Arial, Helvetica, sans-serif;
+  transition: background-color 200ms ease, color 200ms ease;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+/* ── Override browser autofill background ───────────────────── */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px #ffffff inset !important;
+  -webkit-text-fill-color: #17211d !important;
+  transition: background-color 5000s ease-in-out 0s;
+}
+
+.dark input:-webkit-autofill,
+.dark input:-webkit-autofill:hover,
+.dark input:-webkit-autofill:focus,
+.dark input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px #131c19 inset !important;
+  -webkit-text-fill-color: #f1f5f3 !important;
+}
+
+/* ── Dark Mode Global Overrides ────────────────────────────────────── */
+.dark body {
+  background-color: rgb(var(--color-surface));
+  color: rgb(var(--color-ink));
+}
+
+.dark .bg-white {
+  background-color: #131c19 !important;
+}
+
+.dark .text-ink {
+  color: rgb(var(--color-ink)) !important;
+}
+
+.dark .border-line,
+.dark .divide-line > * {
+  border-color: rgb(var(--color-line)) !important;
+}
+
+.dark input,
+.dark select,
+.dark textarea {
+  background-color: #131c19 !important;
+  color: rgb(var(--color-ink)) !important;
+  border-color: rgb(var(--color-line)) !important;
+}
+
+.dark input::placeholder,
+.dark textarea::placeholder {
+  color: rgba(241, 245, 243, 0.45) !important;
+}
+
+.dark select option {
+  background-color: #131c19 !important;
+  color: rgb(var(--color-ink)) !important;
+}
+
+.dark .bg-surface {
+  background-color: #0e1412 !important;
+}
+
+.dark .hover\:bg-slate-50\/50:hover {
+  background-color: rgba(36, 47, 43, 0.3) !important;
+}
+
+.dark .hover\:bg-slate-50:hover {
+  background-color: rgba(36, 47, 43, 0.3) !important;
+}
+
+.dark .hover\:bg-surface:hover {
+  background-color: #0e1412 !important;
+}
+
+.dark .shadow-sm,
+.dark .shadow,
+.dark .shadow-md,
+.dark .shadow-lg,
+.dark .shadow-xl,
+.dark .shadow-2xl {
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.5), 0 2px 4px -1px rgba(0, 0, 0, 0.3) !important;
+}
+
+.dark a:not(.bg-accent):not(.text-white) {
+  color: rgb(var(--color-ink));
+}
+
+.dark text {
+  fill: rgb(var(--color-ink)) !important;
+}
+
+/* ── Slashed Opacity Utility Overrides for Dark Mode ───────────────── */
+.dark .text-ink\/80 {
+  color: rgba(241, 245, 243, 0.8) !important;
+}
+
+.dark .text-ink\/75 {
+  color: rgba(241, 245, 243, 0.75) !important;
+}
+
+.dark .text-ink\/70 {
+  color: rgba(241, 245, 243, 0.7) !important;
+}
+
+.dark .text-ink\/65 {
+  color: rgba(241, 245, 243, 0.65) !important;
+}
+
+.dark .text-ink\/60 {
+  color: rgba(241, 245, 243, 0.6) !important;
+}
+
+.dark .text-ink\/55 {
+  color: rgba(241, 245, 243, 0.55) !important;
+}
+
+.dark .text-ink\/50 {
+  color: rgba(241, 245, 243, 0.5) !important;
+}
+
+.dark .text-ink\/45 {
+  color: rgba(241, 245, 243, 0.45) !important;
+}
+
+.dark .text-ink\/40 {
+  color: rgba(241, 245, 243, 0.4) !important;
+}
+
+.dark .text-ink\/35 {
+  color: rgba(241, 245, 243, 0.35) !important;
+}
+
+.dark .text-ink\/30 {
+  color: rgba(241, 245, 243, 0.3) !important;
+}
+
+.dark .hover\:bg-surface:hover {
+  background-color: rgba(54, 70, 64, 0.25) !important;
+}
+
+/* ── Red Buttons Dark Mode styling ─────────────────── */
+.dark .border-red-100 {
+  border-color: rgba(239, 68, 68, 0.3) !important;
+}
+
+.dark .border-red-200 {
+  border-color: rgba(239, 68, 68, 0.35) !important;
+}
+
+.dark .text-red-600 {
+  color: #fca5a5 !important;
+}
+
+.dark .text-red-700 {
+  color: #fca5a5 !important;
+}
+
+.dark .hover\:bg-red-50:hover {
+  background-color: rgba(239, 68, 68, 0.12) !important;
+}
+
+/* ── Slate Colors Dark Mode overrides ────────────────────────────── */
+.dark .text-slate-900 {
+  color: rgb(var(--color-ink)) !important;
+}
+
+.dark .text-slate-800 {
+  color: rgb(var(--color-ink)) !important;
+}
+
+.dark .text-slate-700 {
+  color: rgba(241, 245, 243, 0.85) !important;
+}
+
+.dark .text-slate-600 {
+  color: rgba(241, 245, 243, 0.75) !important;
+}
+
+.dark .text-slate-500 {
+  color: rgba(241, 245, 243, 0.65) !important;
+}
+
+.dark .text-slate-400 {
+  color: rgba(241, 245, 243, 0.45) !important;
+}
+
+.dark .text-slate-300 {
+  color: rgba(241, 245, 243, 0.35) !important;
+}
+
+.dark .bg-slate-50 {
+  background-color: #0e1412 !important;
+}
+
+.dark .bg-slate-100 {
+  background-color: #131c19 !important;
+}
+
+.dark .bg-slate-200 {
+  background-color: #242f2b !important;
+}
+
+.dark .bg-slate-50\/50 {
+  background-color: rgba(54, 70, 64, 0.15) !important;
+}
+
+.dark .hover\:bg-slate-50:hover {
+  background-color: rgba(54, 70, 64, 0.25) !important;
+}
+
+.dark .border-slate-100 {
+  border-color: rgb(var(--color-line)) !important;
+}
+
+.dark .border-slate-200 {
+  border-color: rgb(var(--color-line)) !important;
+}
+
+.dark .divide-slate-50 > * {
+  border-color: rgb(var(--color-line)) !important;
+}
+
+.dark .divide-slate-100 > * {
+  border-color: rgb(var(--color-line)) !important;
+}
+

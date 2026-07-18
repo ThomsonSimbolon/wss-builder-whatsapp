@@ -1,0 +1,483 @@
+'use client';
+
+import {
+  CheckCircle2,
+  Clock,
+  ExternalLink,
+  HelpCircle,
+  MessageSquare,
+  Send,
+  UserCheck,
+  UserX,
+  Users,
+  Zap,
+} from 'lucide-react';
+import { FormEvent, useMemo, useState } from 'react';
+import { PageHeader } from '@/components/common/PageHeader';
+import { DashboardShell } from '@/components/layout/DashboardShell';
+import { RoleGate } from '@/components/common/RoleGate';
+import { useTranslation } from '@/hooks/useTranslation';
+import { useAppSelector } from '@/store/hooks';
+import {
+  useGetConversationsQuery,
+  useGetMessagesQuery,
+  useSendMessageMutation,
+  useAssignConversationMutation,
+  useResolveConversationMutation,
+  Conversation,
+} from '@/store/api/inboxApi';
+import { useGetQuickRepliesQuery } from '@/store/api/quickReplyApi';
+import { useGetUsersQuery } from '@/store/api/userApi';
+
+export default function InboxPage() {
+  const currentUser = useAppSelector((state) => state.auth.user);
+  const isAdmin = currentUser?.role === 'admin';
+  const { lang, t: trans } = useTranslation();
+
+  // API Queries & Mutations
+  const { data: conversationsData, isLoading: loadingConversations } = useGetConversationsQuery();
+  const { data: usersData } = useGetUsersQuery(undefined, { skip: !isAdmin });
+  const { data: quickRepliesData } = useGetQuickRepliesQuery();
+
+  const [sendMessage, { isLoading: sending }] = useSendMessageMutation();
+  const [assignConversation] = useAssignConversationMutation();
+  const [resolveConversation] = useResolveConversationMutation();
+
+  // Component States
+  const [selectedConvId, setSelectedConvId] = useState<number | null>(null);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'open' | 'resolved'>('open');
+  const [replyText, setReplyText] = useState('');
+  const [showQuickReplyPopup, setShowQuickReplyPopup] = useState(false);
+  const [quickReplyFilter, setQuickReplyFilter] = useState('');
+
+  const conversations = conversationsData?.data ?? [];
+  const operators = usersData?.data ?? [];
+  const quickReplies = quickRepliesData?.data ?? [];
+
+  // Query Messages for Selected Conversation
+  const { data: messagesData, isLoading: loadingMessages } = useGetMessagesQuery(selectedConvId ?? 0, {
+    skip: !selectedConvId,
+  });
+  const messages = messagesData?.data ?? [];
+
+  const selectedConv = useMemo(() => {
+    return conversations.find((c) => c.id === selectedConvId);
+  }, [conversations, selectedConvId]);
+
+  // Filter Conversations based on status and search query
+  const filteredConversations = useMemo(() => {
+    return conversations
+      .filter((c) => c.status === statusFilter)
+      .filter(
+        (c) =>
+          c.customer_name.toLowerCase().includes(search.toLowerCase()) ||
+          c.phone_number.includes(search)
+      )
+      .sort((a, b) => new Date(b.last_message_at).getTime() - new Date(a.last_message_at).getTime());
+  }, [conversations, statusFilter, search]);
+
+  // Filter Quick Replies based on search term in composer
+  const filteredQuickReplies = useMemo(() => {
+    return quickReplies.filter(
+      (qr) =>
+        qr.shortcut.toLowerCase().includes(quickReplyFilter.toLowerCase()) ||
+        qr.message.toLowerCase().includes(quickReplyFilter.toLowerCase())
+    );
+  }, [quickReplies, quickReplyFilter]);
+
+  async function handleSendMessage(event: FormEvent) {
+    event.preventDefault();
+    if (!selectedConvId || !replyText.trim() || sending) return;
+
+    try {
+      await sendMessage({ conversationId: selectedConvId, body: replyText.trim() }).unwrap();
+      setReplyText('');
+      setShowQuickReplyPopup(false);
+    } catch (err) {
+      alert(lang === 'id' ? 'Gagal mengirim pesan.' : 'Failed to send message.');
+    }
+  }
+
+  function handleKeyPress(event: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      handleSendMessage(event);
+    }
+  }
+
+  function handleComposerChange(value: string) {
+    setReplyText(value);
+    if (value.startsWith('/')) {
+      setQuickReplyFilter(value.substring(1));
+      setShowQuickReplyPopup(true);
+    } else {
+      setShowQuickReplyPopup(false);
+    }
+  }
+
+  function handleSelectQuickReply(messageContent: string) {
+    setReplyText(messageContent);
+    setShowQuickReplyPopup(false);
+  }
+
+  async function handleAssign(userId: number | undefined) {
+    if (!selectedConvId) return;
+    try {
+      await assignConversation({ conversationId: selectedConvId, userId }).unwrap();
+    } catch (err) {
+      alert(lang === 'id' ? 'Gagal mengubah delegasi agen.' : 'Failed to assign agent.');
+    }
+  }
+
+  async function handleResolve() {
+    if (!selectedConvId) return;
+    try {
+      await resolveConversation(selectedConvId).unwrap();
+    } catch (err) {
+      alert(lang === 'id' ? 'Gagal menyelesaikan percakapan.' : 'Failed to resolve conversation.');
+    }
+  }
+
+  function formatTime(timestamp: string) {
+    const d = new Date(timestamp);
+    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+
+  return (
+    <DashboardShell>
+      <RoleGate allowedRoles={['admin', 'cs']}>
+        <div className="flex flex-col gap-6 h-[calc(100vh-140px)]">
+          <PageHeader
+            eyebrow={lang === 'id' ? 'Operasional' : 'Operations'}
+            title="Shared Inbox"
+            description={trans('inboxDesc')}
+          />
+
+        <div className="flex flex-1 overflow-hidden rounded-md border border-line bg-white shadow-sm">
+          {/* Column 1: Conversations List (Width: 320px) */}
+          <div className="flex w-[320px] flex-col border-r border-line bg-surface/20">
+            {/* Search and Tabs */}
+            <div className="flex flex-col gap-3 p-4 border-b border-line bg-white">
+              <input
+                type="text"
+                placeholder={lang === 'id' ? 'Cari chat...' : 'Search chats...'}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="h-9 w-full rounded-md border border-line px-3 text-xs outline-none focus:border-accent"
+              />
+              <div className="flex gap-1 rounded-md bg-surface p-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStatusFilter('open');
+                    setSelectedConvId(null);
+                  }}
+                  className={`flex-1 rounded py-1.5 text-center text-xs font-semibold ${
+                    statusFilter === 'open' ? 'bg-white text-accent shadow-xs' : 'text-ink/65 hover:text-ink'
+                  }`}
+                >
+                  {lang === 'id' ? 'Aktif (Open)' : 'Active (Open)'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStatusFilter('resolved');
+                    setSelectedConvId(null);
+                  }}
+                  className={`flex-1 rounded py-1.5 text-center text-xs font-semibold ${
+                    statusFilter === 'resolved' ? 'bg-white text-accent shadow-xs' : 'text-ink/65 hover:text-ink'
+                  }`}
+                >
+                  {lang === 'id' ? 'Selesai (Resolved)' : 'Resolved'}
+                </button>
+              </div>
+            </div>
+
+            {/* List */}
+            <div className="flex-1 overflow-y-auto divide-y divide-line">
+              {loadingConversations ? (
+                <div className="p-4 text-xs text-ink/60">{lang === 'id' ? 'Memuat percakapan...' : 'Loading conversations...'}</div>
+              ) : null}
+              {!loadingConversations && filteredConversations.length === 0 ? (
+                <div className="p-8 text-center text-xs text-ink/50">{lang === 'id' ? 'Tidak ada percakapan.' : 'No conversations.'}</div>
+              ) : null}
+
+              {filteredConversations.map((conv) => {
+                const isSelected = conv.id === selectedConvId;
+                return (
+                  <div
+                    key={conv.id}
+                    onClick={() => setSelectedConvId(conv.id)}
+                    className={`flex cursor-pointer flex-col gap-1.5 p-4 transition-all hover:bg-surface/60 ${
+                      isSelected ? 'bg-accent/5 border-l-4 border-accent pl-3' : 'bg-white'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="font-semibold text-xs text-ink truncate max-w-[140px]">
+                        {conv.customer_name || conv.phone_number}
+                      </h3>
+                      <span className="text-[10px] text-ink/40 shrink-0">
+                        {formatTime(conv.last_message_at)}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs text-ink/55 truncate max-w-[170px]">
+                        {conv.phone_number}
+                      </p>
+                      {conv.unread_count > 0 ? (
+                        <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[9px] font-bold text-white">
+                          {conv.unread_count}
+                        </span>
+                      ) : null}
+                    </div>
+
+                    <div className="flex items-center gap-1.5 mt-1">
+                      <Users size={12} className="text-ink/40" />
+                      <span className="text-[10px] text-ink/50 truncate max-w-[180px]">
+                        {conv.assigned_user?.name 
+                          ? `${lang === 'id' ? 'Ditugaskan' : 'Assigned'}: ${conv.assigned_user.name}` 
+                          : (lang === 'id' ? 'Belum didelegasikan' : 'Unassigned')}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Column 2: Chat Area */}
+          <div className="flex flex-1 flex-col overflow-hidden bg-white">
+            {selectedConv ? (
+              <div className="flex flex-col h-full overflow-hidden">
+                {/* Chat Header */}
+                <div className="flex items-center justify-between border-b border-line px-5 py-3.5 bg-white">
+                  <div>
+                    <h2 className="text-sm font-semibold text-ink">
+                      {selectedConv.customer_name || selectedConv.phone_number}
+                    </h2>
+                    <p className="text-xs text-ink/50 mt-0.5">{selectedConv.phone_number}</p>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {/* CS Assignment */}
+                    {isAdmin ? (
+                      <select
+                        onChange={(e) => handleAssign(e.target.value ? Number(e.target.value) : undefined)}
+                        value={selectedConv.assigned_to ?? ''}
+                        className="h-8 rounded-md border border-line bg-white px-2.5 text-xs text-ink/80 outline-none focus:border-accent"
+                      >
+                        <option value="">{lang === 'id' ? 'Pilih delegasi agen...' : 'Select CS agent...'}</option>
+                        {operators.map((op) => (
+                          <option key={op.id} value={op.id}>
+                            {op.name} ({op.role})
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <div className="flex items-center gap-1.5">
+                        {selectedConv.assigned_to === currentUser?.id ? (
+                          <button
+                            type="button"
+                            onClick={() => handleAssign(undefined)}
+                            className="flex h-8 items-center gap-1.5 rounded-md border border-red-200 px-3 text-xs text-red-600 hover:bg-red-50"
+                          >
+                            <UserX size={13} /> {lang === 'id' ? 'Lepas Delegasi' : 'Release Assignment'}
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleAssign(currentUser?.id)}
+                            className="flex h-8 items-center gap-1.5 rounded-md bg-accent px-3 text-xs text-white hover:bg-accent/90"
+                          >
+                            <UserCheck size={13} /> {lang === 'id' ? 'Ambil Alih Chat' : 'Assign to Me'}
+                          </button>
+                        )}
+                      </div>
+                    )}
+
+                    {selectedConv.status === 'open' ? (
+                      <button
+                        type="button"
+                        onClick={handleResolve}
+                        className="flex h-8 items-center gap-1.5 rounded-md border border-green-200 px-3 text-xs text-green-700 hover:bg-green-50"
+                      >
+                        <CheckCircle2 size={13} /> {lang === 'id' ? 'Selesaikan' : 'Resolve'}
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+
+                {/* Messages Bubbles */}
+                <div className="flex-1 overflow-y-auto bg-surface/10 p-5 flex flex-col gap-4">
+                  {loadingMessages ? (
+                    <div className="text-center text-xs text-ink/50 py-4">{lang === 'id' ? 'Memuat pesan...' : 'Loading messages...'}</div>
+                  ) : null}
+
+                  {messages.map((msg) => {
+                    const isInbound = msg.direction === 'inbound';
+                    return (
+                      <div
+                        key={msg.id}
+                        className={`flex flex-col max-w-[70%] ${isInbound ? 'self-start' : 'self-end'}`}
+                      >
+                        {/* Bubble */}
+                        <div
+                          className={`rounded-lg p-3 text-sm shadow-xs ${
+                            isInbound
+                              ? 'bg-white text-ink border border-line rounded-tl-none'
+                              : 'bg-accent text-white rounded-tr-none'
+                          }`}
+                        >
+                          <div className="whitespace-pre-wrap leading-relaxed">{msg.body}</div>
+
+                          <div
+                            className={`mt-1 flex items-center justify-between gap-3 text-[10px] ${
+                              isInbound ? 'text-ink/40' : 'text-white/70'
+                            }`}
+                          >
+                            <span>{msg.sender_name || (isInbound ? (lang === 'id' ? 'Pelanggan' : 'Customer') : (lang === 'id' ? 'Sistem' : 'System'))}</span>
+                            <span>{formatTime(msg.created_at)}</span>
+                          </div>
+                        </div>
+
+                        {/* SLA Latency Badge */}
+                        {msg.response_time && msg.response_time > 0 ? (
+                          <div className="mt-1 flex items-center gap-1 text-[10px] font-semibold text-accent self-end">
+                            <Zap size={10} />
+                            <span>{lang === 'id' ? 'Respon' : 'Response'}: {msg.response_time} {lang === 'id' ? 'detik' : 'seconds'}</span>
+                          </div>
+                        ) : null}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Chat Composer */}
+                {selectedConv.status === 'open' ? (
+                  <div className="border-t border-line p-4 bg-white relative">
+                    {/* Autocomplete Quick Reply Popup */}
+                    {showQuickReplyPopup && filteredQuickReplies.length > 0 ? (
+                      <div className="absolute bottom-full left-4 right-4 mb-2 max-h-40 overflow-y-auto rounded-md border border-line bg-white shadow-lg z-10 divide-y divide-line">
+                        <div className="bg-surface/50 px-3 py-1 text-[10px] font-semibold text-ink/45">
+                          {lang === 'id' ? 'BALASAN CEPAT (KETIKAN SHORTCUT KATA KUNCI)' : 'QUICK REPLIES (TYPE KEYWORD SHORTCUT)'}
+                        </div>
+                        {filteredQuickReplies.map((qr) => (
+                          <div
+                            key={qr.id}
+                            onClick={() => handleSelectQuickReply(qr.message)}
+                            className="cursor-pointer px-3 py-2 text-xs hover:bg-accent/5 flex items-center justify-between gap-4"
+                          >
+                            <span className="font-semibold text-accent">/{qr.shortcut}</span>
+                            <span className="text-ink/60 truncate max-w-[280px]">{qr.message}</span>
+                          </div>
+                        ))}
+                      </div>
+                    ) : null}
+
+                    <form onSubmit={handleSendMessage} className="flex gap-2 items-end">
+                      <textarea
+                        rows={2}
+                        value={replyText}
+                        onChange={(e) => handleComposerChange(e.target.value)}
+                        onKeyDown={handleKeyPress}
+                        placeholder={lang === 'id' ? 'Tulis balasan Anda... (Ketik / untuk memuat balasan cepat)' : 'Type your reply... (Type / to load quick replies)'}
+                        className="flex-1 rounded-md border border-line p-2 text-sm outline-none focus:border-accent resize-none max-h-24 leading-relaxed"
+                      />
+                      <button
+                        type="submit"
+                        disabled={sending || !replyText.trim()}
+                        className="h-10 w-10 shrink-0 flex items-center justify-center rounded-md bg-accent text-white shadow-sm hover:bg-accent/90 disabled:opacity-60"
+                      >
+                        <Send size={16} />
+                      </button>
+                    </form>
+                  </div>
+                ) : (
+                  <div className="border-t border-line bg-surface/30 p-4 text-center text-xs text-ink/50">
+                    {lang === 'id' ? 'Percakapan ini telah diselesaikan. Agen tidak dapat membalas pesan.' : 'This conversation has been resolved. Agent cannot reply.'}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="flex flex-col items-center justify-center h-full min-h-72 p-6 text-center text-sm text-ink/50">
+                <MessageSquare size={32} className="text-ink/30 mb-2" />
+                <span>{lang === 'id' ? 'Pilih percakapan di kolom kiri untuk mulai membalas pesan.' : 'Select a conversation on the left to start messaging.'}</span>
+              </div>
+            )}
+          </div>
+
+          {/* Column 3: Customer Details Profil (Width: 260px) */}
+          <div className="w-[260px] border-l border-line bg-white p-5 overflow-y-auto">
+            {selectedConv ? (
+              <div className="flex flex-col gap-5">
+                <div>
+                  <h3 className="text-xs font-semibold text-ink/45 uppercase tracking-wider">
+                    {lang === 'id' ? 'PROFIL PELANGGAN' : 'CUSTOMER PROFILE'}
+                  </h3>
+                  <div className="mt-3 flex items-center gap-3">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-accent/15 text-accent font-bold text-sm">
+                      {(selectedConv.customer_name || 'P').charAt(0)}
+                    </div>
+                    <div>
+                      <p className="font-semibold text-sm text-ink leading-tight">
+                        {selectedConv.customer_name || (lang === 'id' ? 'Pelanggan' : 'Customer')}
+                      </p>
+                      <p className="text-xs text-ink/55 mt-0.5">{selectedConv.phone_number}</p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="border-t border-line pt-4 flex flex-col gap-3">
+                  <div>
+                    <span className="text-[10px] font-semibold text-ink/40 uppercase">{lang === 'id' ? 'STATUS CHAT' : 'CHAT STATUS'}</span>
+                    <div className="mt-1 flex items-center gap-1.5">
+                      <span
+                        className={`inline-block h-2 w-2 rounded-full ${
+                          selectedConv.status === 'open' ? 'bg-green-500 animate-pulse' : 'bg-ink/40'
+                        }`}
+                      />
+                      <span className="text-xs font-medium text-ink capitalize">
+                        {selectedConv.status === 'open' ? (lang === 'id' ? 'Aktif' : 'Active') : (lang === 'id' ? 'Diselesaikan' : 'Resolved')}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div>
+                    <span className="text-[10px] font-semibold text-ink/40 uppercase">{lang === 'id' ? 'ID CONVERSATION' : 'CONVERSATION ID'}</span>
+                    <p className="text-xs text-ink/75 font-mono mt-0.5">{selectedConv.id}</p>
+                  </div>
+
+                  <div>
+                    <span className="text-[10px] font-semibold text-ink/40 uppercase">{lang === 'id' ? 'TERAKHIR AKTIF' : 'LAST ACTIVE'}</span>
+                    <div className="mt-1 flex items-center gap-1.5 text-xs text-ink/70">
+                      <Clock size={12} className="text-ink/40" />
+                      <span>{new Date(selectedConv.last_message_at).toLocaleString()}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="border-t border-line pt-4 flex flex-col gap-2">
+                  <span className="text-[10px] font-semibold text-ink/40 uppercase">{lang === 'id' ? 'INTEGRASI CRM' : 'CRM INTEGRATION'}</span>
+                  <a
+                    href={`/contacts?search=${selectedConv.phone_number}`}
+                    className="flex h-9 items-center justify-center gap-1.5 rounded-md border border-line text-xs font-medium text-ink/75 hover:bg-surface"
+                  >
+                    <ExternalLink size={12} /> {lang === 'id' ? 'Buka Detail di CRM' : 'Open Details in CRM'}
+                  </a>
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-col items-center justify-center h-full text-center text-xs text-ink/40">
+                <HelpCircle size={20} className="mb-1 text-ink/20" />
+                <span>{lang === 'id' ? 'Pilih percakapan.' : 'Select a conversation.'}</span>
+              </div>
+            )}
+          </div>
+          </div>
+        </div>
+      </RoleGate>
+    </DashboardShell>
+  );
+}

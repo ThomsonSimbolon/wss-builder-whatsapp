@@ -1,0 +1,137 @@
+package router
+
+import (
+	"github.com/gin-gonic/gin"
+	"github.com/wss-builder/backend/internal/auth"
+	"github.com/wss-builder/backend/internal/campaign"
+	"github.com/wss-builder/backend/internal/contact"
+	"github.com/wss-builder/backend/internal/customer"
+	"github.com/wss-builder/backend/internal/device"
+	"github.com/wss-builder/backend/internal/inbox"
+	"github.com/wss-builder/backend/internal/notification"
+	"github.com/wss-builder/backend/internal/quickreply"
+	"github.com/wss-builder/backend/internal/settings"
+	"github.com/wss-builder/backend/internal/team"
+	"github.com/wss-builder/backend/internal/template"
+	"github.com/wss-builder/backend/internal/user"
+	"github.com/wss-builder/backend/pkg/middleware"
+	"gorm.io/gorm"
+)
+
+// Handlers groups all domain handlers for dependency injection.
+type Handlers struct {
+	Auth         *auth.Handler
+	User         *user.Handler
+	Device       *device.Handler
+	Contact      *contact.Handler
+	Customer     *customer.Handler
+	Inbox        *inbox.Handler
+	Notification *notification.Handler
+	Team         *team.Handler
+	QuickReply   *quickreply.Handler
+	Template     *template.Handler
+	Campaign     *campaign.Handler
+	Settings     *settings.Handler
+	DB           *gorm.DB
+}
+
+// Register wires all domain routes onto the Gin engine.
+func Register(engine *gin.Engine, h *Handlers, accessSecret string) {
+	authMW    := middleware.AuthMiddleware(accessSecret)
+	adminOnly := middleware.AdminOnly()
+	adminOrCS := middleware.AdminOrCS()
+
+	// 1. Standard API version prefix (/api/v1/...)
+	v1 := engine.Group("/api/v1")
+	registerGroup(v1, h, authMW, adminOnly, adminOrCS)
+
+	// 2. Next.js Frontend compatibility prefix (/api/v1/api/...)
+	// Since frontend queries still append '/api/...' to NEXT_PUBLIC_API_BASE_URL
+	v1Api := engine.Group("/api/v1/api")
+	registerGroup(v1Api, h, authMW, adminOnly, adminOrCS)
+}
+
+func registerGroup(group *gin.RouterGroup, h *Handlers, authMW, adminOnly, adminOrCS gin.HandlerFunc) {
+	h.Auth.RegisterRoutes(group, authMW)
+	group.GET("/dashboard/stats", authMW, h.GetDashboardStats)
+	h.User.RegisterRoutes(group, authMW, adminOnly)
+	h.Device.RegisterRoutes(group, authMW, adminOnly, adminOrCS)
+	h.Contact.RegisterRoutes(group, authMW, adminOnly, adminOrCS)
+	h.Customer.RegisterRoutes(group, authMW)
+	h.Inbox.RegisterRoutes(group, authMW, adminOrCS)
+
+	// Cross-domain route
+	group.GET("/customers/:id/history", authMW, middleware.RequireRole(middleware.RoleAdmin, middleware.RoleCS, middleware.RoleHRD, middleware.RoleMarketing), h.Inbox.GetCustomerHistory)
+
+	h.Notification.RegisterRoutes(group, authMW)
+
+	// Teams routes
+	teams := group.Group("/teams", authMW)
+	{
+		teams.GET("", h.Team.List)
+		teams.GET("/:id", h.Team.GetByID)
+		
+		teamsWrite := middleware.RequireRole(middleware.RoleAdmin, middleware.RoleHRD)
+		teams.POST("", teamsWrite, h.Team.Create)
+		teams.PUT("/:id", teamsWrite, h.Team.Update)
+		teams.DELETE("/:id", teamsWrite, h.Team.Delete)
+		teams.POST("/:id/members", teamsWrite, h.Team.AddMember)
+		teams.DELETE("/:id/members/:userId", teamsWrite, h.Team.RemoveMember)
+	}
+
+	// HRD Notes routes (HRD only)
+	hrdNotes := group.Group("/hrd-notes", authMW, middleware.RequireRole(middleware.RoleHRD))
+	{
+		hrdNotes.GET("", h.Team.ListNotes)
+		hrdNotes.POST("", h.Team.CreateNote)
+		hrdNotes.DELETE("/:id", h.Team.DeleteNote)
+	}
+
+	// Quick Replies routes (Admin & CS only)
+	quickReplies := group.Group("/quick-replies", authMW, adminOrCS)
+	{
+		quickReplies.GET("", h.QuickReply.List)
+		quickReplies.GET("/:id", h.QuickReply.GetByID)
+		quickReplies.POST("", h.QuickReply.Create)
+		quickReplies.PUT("/:id", h.QuickReply.Update)
+		quickReplies.DELETE("/:id", h.QuickReply.Delete)
+	}
+
+	// Templates routes (Admin, CS, Marketing: CRUD; HRD: Read)
+	templates := group.Group("/templates", authMW)
+	{
+		templates.GET("", h.Template.List)
+		templates.GET("/:id", h.Template.GetByID)
+
+		writeMW := middleware.RequireRole("admin", "cs", "marketing")
+		templates.POST("", writeMW, h.Template.Create)
+		templates.PUT("/:id", writeMW, h.Template.Update)
+		templates.DELETE("/:id", writeMW, h.Template.Delete)
+	}
+
+	// Campaigns routes (Admin & Marketing only)
+	campaigns := group.Group("/campaigns", authMW, middleware.RequireRole("admin", "marketing"))
+	{
+		campaigns.GET("", h.Campaign.List)
+		campaigns.GET("/:id", h.Campaign.GetByID)
+		campaigns.POST("", h.Campaign.Create)
+		campaigns.POST("/:id/start", h.Campaign.Start)
+		campaigns.POST("/:id/pause", h.Campaign.Pause)
+		campaigns.POST("/:id/resume", h.Campaign.Resume)
+		campaigns.DELETE("/:id", h.Campaign.Delete)
+	}
+
+	// Settings routes (Admin only)
+	settings := group.Group("/settings", authMW, adminOnly)
+	{
+		settings.GET("/api-keys", h.Settings.ListAPIKeys)
+		settings.POST("/api-keys", h.Settings.CreateAPIKey)
+		settings.DELETE("/api-keys/:id", h.Settings.DeleteAPIKey)
+
+		settings.GET("/webhook", h.Settings.GetWebhook)
+		settings.PUT("/webhook", h.Settings.UpdateWebhook)
+		settings.POST("/webhook/test", h.Settings.TestWebhook)
+
+		settings.GET("/audit-logs", h.Settings.ListAuditLogs)
+	}
+}
