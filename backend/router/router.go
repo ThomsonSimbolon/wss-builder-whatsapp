@@ -2,6 +2,7 @@ package router
 
 import (
 	"github.com/gin-gonic/gin"
+	"github.com/wss-builder/backend/internal/analytics"
 	"github.com/wss-builder/backend/internal/auth"
 	"github.com/wss-builder/backend/internal/campaign"
 	"github.com/wss-builder/backend/internal/contact"
@@ -13,6 +14,7 @@ import (
 	"github.com/wss-builder/backend/internal/settings"
 	"github.com/wss-builder/backend/internal/team"
 	"github.com/wss-builder/backend/internal/template"
+	"github.com/wss-builder/backend/internal/ticket"
 	"github.com/wss-builder/backend/internal/user"
 	"github.com/wss-builder/backend/pkg/middleware"
 	"gorm.io/gorm"
@@ -32,6 +34,8 @@ type Handlers struct {
 	Template     *template.Handler
 	Campaign     *campaign.Handler
 	Settings     *settings.Handler
+	Analytics    *analytics.Handler
+	Ticket       *ticket.Handler
 	DB           *gorm.DB
 }
 
@@ -64,6 +68,15 @@ func registerGroup(group *gin.RouterGroup, h *Handlers, authMW, adminOnly, admin
 	group.GET("/customers/:id/history", authMW, middleware.RequireRole(middleware.RoleAdmin, middleware.RoleCS, middleware.RoleHRD, middleware.RoleMarketing), h.Inbox.GetCustomerHistory)
 
 	h.Notification.RegisterRoutes(group, authMW)
+
+	// Analytics routes — Admin & HRD only
+	analyticsGroup := group.Group("/analytics", authMW, middleware.RequireRole(middleware.RoleAdmin, middleware.RoleHRD))
+	{
+		analyticsGroup.GET("/devices", h.Analytics.GetDeviceAnalytics)
+		analyticsGroup.GET("/cs", h.Analytics.GetCSAnalytics)
+		analyticsGroup.GET("/response-time", h.Analytics.GetResponseTimeAnalytics)
+		analyticsGroup.GET("/campaigns", h.Analytics.GetCampaignAnalytics)
+	}
 
 	// Teams routes
 	teams := group.Group("/teams", authMW)
@@ -133,5 +146,23 @@ func registerGroup(group *gin.RouterGroup, h *Handlers, authMW, adminOnly, admin
 		settings.POST("/webhook/test", h.Settings.TestWebhook)
 
 		settings.GET("/audit-logs", h.Settings.ListAuditLogs)
+	}
+
+	// Ticket routes — admin + cs (full access), hrd (read only)
+	ticketReadMW := middleware.RequireRole(middleware.RoleAdmin, middleware.RoleCS, middleware.RoleHRD)
+	ticketWriteMW := middleware.RequireRole(middleware.RoleAdmin, middleware.RoleCS)
+	tickets := group.Group("/tickets", authMW)
+	{
+		tickets.GET("", ticketReadMW, h.Ticket.List)
+		tickets.GET("/stats", ticketReadMW, h.Ticket.GetStats)
+		tickets.GET("/:id", ticketReadMW, h.Ticket.GetByID)
+		tickets.POST("", ticketWriteMW, h.Ticket.Create)
+		tickets.PUT("/:id", ticketWriteMW, h.Ticket.Update)
+		tickets.DELETE("/:id", adminOnly, h.Ticket.Delete)
+		tickets.POST("/:id/assign", ticketWriteMW, h.Ticket.Assign)
+		tickets.POST("/:id/resolve", ticketWriteMW, h.Ticket.Resolve)
+		tickets.POST("/:id/close", adminOnly, h.Ticket.Close)
+		tickets.POST("/:id/comments", ticketWriteMW, h.Ticket.CreateComment)
+		tickets.DELETE("/:id/comments/:comment_id", ticketWriteMW, h.Ticket.DeleteComment)
 	}
 }

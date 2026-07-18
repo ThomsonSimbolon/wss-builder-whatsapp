@@ -3,6 +3,7 @@ package inbox
 import (
 	"time"
 
+	"github.com/wss-builder/backend/internal/user"
 	"gorm.io/gorm"
 )
 
@@ -52,6 +53,11 @@ type Conversation struct {
 	LastMessageAt *time.Time `                            json:"last_message_at,omitempty"`
 	UnreadCount   int        `gorm:"default:0"            json:"unread_count"`
 
+	// Virtual fields and relations (populated via select/join and preloading)
+	PhoneNumber  string     `gorm:"<-:false"             json:"phone_number"`
+	CustomerName string     `gorm:"<-:false"             json:"customer_name"`
+	AssignedUser *user.User `gorm:"foreignKey:AssignedTo" json:"assigned_user,omitempty"`
+
 	// Phase 2: Tags     string `gorm:"type:json"` // conversation tags
 	// Phase 2: Priority string `gorm:"size:20"` // "low" | "medium" | "high"
 	// Phase 3: ArchivedAt *time.Time
@@ -74,9 +80,9 @@ type Message struct {
 	Status         string `gorm:"not null;default:'sent';size:20" json:"status"`
 	FailReason     string `gorm:"size:512"             json:"fail_reason,omitempty"`
 	ResponseTime   *int   `gorm:"default:null"         json:"response_time,omitempty"` // tracks SLA latency in seconds
+	IsInternalNote bool   `gorm:"default:false"       json:"is_internal_note"` // CS internal note vs customer reply
 
-	// Phase 2: IsInternalNote bool `gorm:"default:false"` // CS internal note vs customer reply
-	// Phase 2: MentionedIDs  string `gorm:"type:json"` // array of user IDs mentioned
+	// Phase 3: MentionedIDs  string `gorm:"type:json"` // array of user IDs mentioned
 	// Phase 3: Reactions      string `gorm:"type:json"`
 }
 

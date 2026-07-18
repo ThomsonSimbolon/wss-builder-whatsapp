@@ -8,6 +8,7 @@ import { FormEvent, useMemo, useState } from 'react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { RoleGate } from '@/components/common/RoleGate';
+import { CampaignListItemSkeleton } from '@/components/common/Skeleton';
 import { useGetDevicesQuery } from '@/store/api/deviceApi';
 import { useGetTemplatesQuery } from '@/store/api/templateApi';
 import {
@@ -274,7 +275,13 @@ export default function CampaignsPage() {
                 </div>
 
                 <div className="divide-y divide-line max-h-[600px] overflow-y-auto">
-                  {loadingCampaigns && <div className="text-sm text-ink/60 p-6 text-center">Memuat data campaign...</div>}
+                  {loadingCampaigns && (
+                    <div className="divide-y divide-line">
+                      <CampaignListItemSkeleton />
+                      <CampaignListItemSkeleton />
+                      <CampaignListItemSkeleton />
+                    </div>
+                  )}
                   {!loadingCampaigns && campaigns.length === 0 && (
                     <div className="text-sm text-ink/60 p-10 text-center">Belum ada campaign yang dibuat.</div>
                   )}

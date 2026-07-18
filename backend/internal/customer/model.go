@@ -1,10 +1,23 @@
 package customer
 
 import (
+	"time"
+
 	"github.com/wss-builder/backend/internal/contact"
 	"github.com/wss-builder/backend/internal/user"
 	"gorm.io/gorm"
 )
+
+// TimelineEvent represents a single event in a customer's timeline.
+type TimelineEvent struct {
+	Type        string    `json:"type"`         // "conversation" | "ticket" | "message"
+	ID          uint      `json:"id"`
+	Title       string    `json:"title"`
+	Description string    `json:"description"`
+	Status      string    `json:"status"`
+	Actor       string    `json:"actor"` // name of who created/acted
+	CreatedAt   time.Time `json:"created_at"`
+}
 
 // Customer represents an entity that has interacted via WhatsApp.
 // Every Customer is linked to exactly one Contact.

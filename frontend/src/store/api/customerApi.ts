@@ -12,6 +12,16 @@ export type Customer = {
   CreatedAt: string;
 };
 
+export type TimelineEvent = {
+  type: 'conversation' | 'ticket' | 'message';
+  id: number;
+  title: string;
+  description: string;
+  status: string;
+  actor: string;
+  created_at: string;
+};
+
 type ApiResponse<T> = { success: true; data: T; meta?: { page: number; limit: number; total: number } };
 
 export const customerApi = baseApi.injectEndpoints({
@@ -28,7 +38,15 @@ export const customerApi = baseApi.injectEndpoints({
       query: ({ id, ...body }) => ({ url: `/api/customers/${id}`, method: 'PUT', body }),
       invalidatesTags: ['Contact' as any],
     }),
+    getCustomerTimeline: builder.query<ApiResponse<TimelineEvent[]>, number>({
+      query: (id) => ({ url: `/api/customers/${id}/timeline` }),
+    }),
   }),
 });
 
-export const { useGetCustomersQuery, useCreateCustomerMutation, useUpdateCustomerMutation } = customerApi;
+export const {
+  useGetCustomersQuery,
+  useCreateCustomerMutation,
+  useUpdateCustomerMutation,
+  useGetCustomerTimelineQuery,
+} = customerApi;

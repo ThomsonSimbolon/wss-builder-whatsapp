@@ -4,7 +4,7 @@ import {
   BarChart3, Bell, Briefcase,
   FileText, Key, LayoutDashboard, LogIn, LogOut, MessageCircle, MessageSquare,
   PanelLeftClose, PanelLeftOpen,
-  Send, Settings, Smartphone, Users,
+  Send, Settings, Smartphone, Ticket, Users,
   BookOpen, HelpCircle, CheckSquare, X, Check, Shield,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -35,9 +35,12 @@ const navItems: NavItem[] = [
   { label: 'Inbox', href: '/inbox', icon: MessageSquare, allowedRoles: ['admin', 'cs'] },
   { label: 'Customers', href: '/customers', icon: Users, allowedRoles: ['admin', 'cs', 'hrd'] },
   { label: 'Quick Replies', href: '/quick-replies', icon: MessageCircle, allowedRoles: ['admin', 'cs'] },
-  { label: 'Contacts', href: '/contacts', icon: Users, allowedRoles: ['marketing'] },
+  { label: 'Tickets', href: '/tickets', icon: Ticket, allowedRoles: ['admin', 'cs', 'hrd'] },
+  { label: 'Contacts', href: '/contacts', icon: Users, allowedRoles: ['admin', 'cs', 'marketing', 'hrd'] },
   { label: 'Templates', href: '/templates', icon: FileText, allowedRoles: ['marketing'] },
-  { label: 'Teams', href: '/teams', icon: Briefcase, allowedRoles: ['admin', 'hrd'] },
+  { label: 'Campaigns', href: '/campaigns', icon: Send, allowedRoles: ['admin', 'marketing'] },
+  { label: 'Teams', href: '/teams', icon: Briefcase, allowedRoles: ['admin', 'cs', 'marketing', 'hrd'] },
+  { label: 'Analytics', href: '/analytics', icon: BarChart3, allowedRoles: ['admin', 'hrd'] },
   { label: 'Settings', href: '/settings', icon: Settings, allowedRoles: ['admin'] },
 ];
 
@@ -77,13 +80,14 @@ const getContextualHelp = (path: string, role: string): HelpContent => {
 
   if (path.startsWith('/contacts')) {
     return {
-      title: 'Daftar Kontak & Segmentasi',
+      title: 'Daftar Kontak & Pengayaan',
       steps: [
         'Tambah kontak baru satu per satu atau gunakan impor massal CSV/XLSX.',
-        'Buat Segmentasi dinamis menggunakan label (leads, vip) dan custom fields.',
-        'Pilih segmentasi tersebut saat membuat program broadcast di halaman Campaigns.',
+        'Gunakan label (Tags) berwarna dinamis untuk membagi segmen pelanggan.',
+        'Tandai kontak prioritas Anda dengan menekan tombol Bintang (Favorite).',
+        'Aktifkan Perisai (Blacklist) untuk mengabaikan chat masuk dari kontak spam secara diam-diam.',
       ],
-      tips: 'Nomor telepon tujuan dibersihkan secara otomatis di backend demi kestabilan Signal enkripsi.'
+      tips: 'Kontak yang dimasukkan ke daftar Blacklist akan diabaikan pesannya secara otomatis oleh sistem.'
     };
   }
 
@@ -135,6 +139,47 @@ const getContextualHelp = (path: string, role: string): HelpContent => {
     };
   }
 
+  if (path.startsWith('/tickets')) {
+    return {
+      title: 'Manajemen Tiket CS & SLA',
+      steps: [
+        'Pantau daftar tiket aktif yang masuk beserta kategori dan status urgensinya.',
+        'Gunakan filter pencarian dan drop-down status untuk menyaring isu tertentu.',
+        'Buka drawer detail untuk menugaskan operator CS dan bertukar komentar diskusi internal.',
+        'Selesaikan tiket dengan menekan Resolve, atau tutup permanen via tombol Close.',
+      ],
+      tips: 'Komentar diskusi internal berwarna kuning dan hanya bisa dibaca oleh tim internal (Admin/CS).'
+    };
+  }
+
+  if (path.startsWith('/campaigns')) {
+    return {
+      title: 'Kampanye Blast & Broadcast',
+      steps: [
+        'Tekan tombol Buat Campaign untuk memulai wizard langkah demi langkah.',
+        'Pilih perangkat WhatsApp pengirim yang berstatus CONNECTED.',
+        'Tentukan delay acak (safety delay) untuk meminimalisir risiko blokir dari WhatsApp.',
+        'Masukkan nomor penerima secara manual atau unggah file CSV/XLSX massal.',
+        'Gunakan template pesan yang sudah dibuat atau ketik langsung isi pesan Anda.',
+        'Mulai kampanye dan pantau status pengirimannya secara real-time.',
+      ],
+      tips: 'Selalu gunakan delay yang aman (misalnya 5-15 detik) saat melakukan blast massal.'
+    };
+  }
+
+  if (path.startsWith('/analytics')) {
+    return {
+      title: 'Laporan & Analitik Konsol',
+      steps: [
+        'Tab Device: Pantau total perangkat, persentase terhubung, dan waktu uptime.',
+        'Tab CS Agent: Tinjau total pesan masuk/keluar per agen CS untuk mengukur produktivitas.',
+        'Tab Response Time: Analisis rata-rata waktu respon pelayanan tim Anda.',
+        'Tab Campaign: Evaluasi performa kampanye blast, total terkirim/gagal, dan rasio pengiriman (Delivery Rate).',
+      ],
+      tips: 'Data analitik sangat berguna sebagai bahan evaluasi SLA mingguan kinerja tim.'
+    };
+  }
+
   return {
     title: 'Panduan Penggunaan WhatsApp Service',
     steps: [
@@ -151,29 +196,29 @@ const getOnboardingChecklist = (role: string) => {
     case 'admin':
       return [
         { id: 'adm_1', label: 'Daftarkan & hubungkan WhatsApp Device' },
-        { id: 'adm_2', label: 'Daftarkan akun tim CS / Marketing' },
-        { id: 'adm_3', label: 'Monitor sesi login staf berkala' },
-        { id: 'adm_4', label: 'Tinjau grafik kesehatan sistem' }
+        { id: 'adm_2', label: 'Daftarkan akun tim CS / Marketing / HRD' },
+        { id: 'adm_3', label: 'Pantau log audit aktivitas keamanan sistem' },
+        { id: 'adm_4', label: 'Tinjau grafik analitik kesehatan sistem & SLA' }
       ];
     case 'cs':
       return [
         { id: 'cs_1', label: 'Periksa Inbox & respons chat pelanggan' },
-        { id: 'cs_2', label: 'Tulis template balasan cepat di Quick Replies' },
+        { id: 'cs_2', label: 'Gunakan shortcut "/" untuk membalas cepat' },
         { id: 'cs_3', label: 'Ubah CS Assignment pada CRM Customers' },
-        { id: 'cs_4', label: 'Ketik "/" di obrolan untuk membalas cepat' }
+        { id: 'cs_4', label: 'Buka Tiket CS baru jika ada keluhan pelanggan' }
       ];
     case 'marketing':
       return [
         { id: 'mkt_1', label: 'Import daftar kontak prospek (CSV/XLSX)' },
-        { id: 'mkt_2', label: 'Buat segmentasi filter target promosi' },
-        { id: 'mkt_3', label: 'Coba kirim template pesan manual ke kontak' },
+        { id: 'mkt_2', label: 'Kelola Tag, Favorit, dan Blacklist Kontak' },
+        { id: 'mkt_3', label: 'Buat template pesan di menu Templates' },
         { id: 'mkt_4', label: 'Rancang target Blast di menu Campaigns' }
       ];
     case 'hrd':
       return [
-        { id: 'hrd_1', label: 'Analisis SLA respon CS di Dashboard' },
-        { id: 'hrd_2', label: 'Pantau status volume pesan terkirim/diterima' },
-        { id: 'hrd_3', label: 'Evaluasi performa tim mingguan' }
+        { id: 'hrd_1', label: 'Analisis SLA respon CS di halaman Analitik' },
+        { id: 'hrd_2', label: 'Kelompokkan tim operasional di menu Daftar Tim' },
+        { id: 'hrd_3', label: 'Tinjau performa pelayanan tiket CS tim' }
       ];
     default:
       return [];
@@ -189,9 +234,12 @@ const getNavLabel = (label: string, lang: 'id' | 'en') => {
     case 'Inbox': return lang === 'id' ? 'Kotak Masuk' : 'Shared Inbox';
     case 'Customers': return lang === 'id' ? 'Pelanggan' : 'Customers';
     case 'Quick Replies': return lang === 'id' ? 'Balasan Cepat' : 'Quick Replies';
+    case 'Tickets': return lang === 'id' ? 'Tiket' : 'Tickets';
     case 'Contacts': return lang === 'id' ? 'Kontak Pemasaran' : 'Contacts';
     case 'Templates': return lang === 'id' ? 'Template Pesan' : 'Templates';
+    case 'Campaigns': return lang === 'id' ? 'Kampanye Blast' : 'Campaigns';
     case 'Teams': return lang === 'id' ? 'Daftar Tim' : 'Teams';
+    case 'Analytics': return lang === 'id' ? 'Analitik' : 'Analytics';
     case 'Settings': return lang === 'id' ? 'Pengaturan' : 'Settings';
     default: return label;
   }
@@ -314,73 +362,69 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         style={{ width: sidebarPx, transition: 'width 200ms ease-in-out' }}
         className="fixed inset-y-0 left-0 hidden border-r border-line bg-white py-5 lg:flex lg:flex-col lg:justify-between overflow-hidden"
       >
-        {/* Top section */}
-        <div className="flex flex-col gap-0 min-w-0">
-
-          {/* Logo + brand + toggle */}
-          <div className={`mb-6 border-b border-line pb-4 flex items-center px-4 ${collapsed ? 'justify-center' : 'gap-3'
-            }`}>
-            {collapsed ? (
-              /* Collapsed: logo only, clicking it expands */
+        {/* Logo + brand + toggle (STATIC) */}
+        <div className={`border-b border-line pb-4 flex items-center px-4 shrink-0 ${collapsed ? 'justify-center' : 'gap-3'
+          }`}>
+          {collapsed ? (
+            /* Collapsed: logo only, clicking it expands */
+            <button
+              type="button"
+              onClick={toggleSidebar}
+              title="Tampilkan sidebar"
+              className="flex h-9 w-9 items-center justify-center rounded-lg hover:ring-2 hover:ring-accent/30 transition-all"
+            >
+              <img
+                src="/logo.png"
+                alt="TECH WSS Logo"
+                className="h-9 w-9 rounded-lg object-cover bg-accent/5 border border-line"
+              />
+            </button>
+          ) : (
+            /* Expanded: logo + text + toggle icon to the right */
+            <>
+              <img
+                src="/logo.png"
+                alt="TECH WSS Logo"
+                className="h-9 w-9 shrink-0 rounded-lg object-cover bg-accent/5 border border-line"
+              />
+              <div className="flex-1 overflow-hidden">
+                <p className="text-sm font-semibold text-ink leading-tight truncate">TECH WSS</p>
+                <p className="text-[10px] text-ink/55 mt-0.5">Enterprise console</p>
+              </div>
               <button
                 type="button"
                 onClick={toggleSidebar}
-                title="Tampilkan sidebar"
-                className="flex h-9 w-9 items-center justify-center rounded-lg hover:ring-2 hover:ring-accent/30 transition-all"
+                title="Sembunyikan sidebar"
+                className="ml-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-ink/35 hover:bg-surface hover:text-ink transition-colors"
               >
-                <img
-                  src="/logo.png"
-                  alt="TECH WSS Logo"
-                  className="h-9 w-9 rounded-lg object-cover bg-accent/5 border border-line"
-                />
+                <PanelLeftClose size={17} />
               </button>
-            ) : (
-              /* Expanded: logo + text + toggle icon to the right */
-              <>
-                <img
-                  src="/logo.png"
-                  alt="TECH WSS Logo"
-                  className="h-9 w-9 shrink-0 rounded-lg object-cover bg-accent/5 border border-line"
-                />
-                <div className="flex-1 overflow-hidden">
-                  <p className="text-sm font-semibold text-ink leading-tight truncate">TECH WSS</p>
-                  <p className="text-[10px] text-ink/55 mt-0.5">Enterprise console</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={toggleSidebar}
-                  title="Sembunyikan sidebar"
-                  className="ml-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-ink/35 hover:bg-surface hover:text-ink transition-colors"
-                >
-                  <PanelLeftClose size={17} />
-                </button>
-              </>
-            )}
-          </div>
-
-          {/* Nav items */}
-          <nav className={`flex flex-col gap-1 ${collapsed ? 'px-2' : 'px-4'}`}>
-            {filteredNavItems.map((item) => {
-              const isActive = pathname === item.href;
-              return (
-                <Link
-                  key={item.label}
-                  href={item.href}
-                  title={collapsed ? item.label : undefined}
-                  className={`flex h-10 items-center rounded-md text-sm transition-colors ${collapsed ? 'justify-center px-0' : 'gap-3 px-3'
-                    } ${isActive ? 'bg-accent text-white' : 'text-ink/70 hover:bg-surface hover:text-ink'
-                    }`}
-                >
-                  <item.icon size={18} className="shrink-0" />
-                  {!collapsed && <span className="truncate">{getNavLabel(item.label, lang)}</span>}
-                </Link>
-              );
-            })}
-          </nav>
+            </>
+          )}
         </div>
 
+        {/* Nav items (SCROLLABLE) */}
+        <nav className={`flex-1 overflow-y-auto custom-scrollbar flex flex-col gap-1 py-5 ${collapsed ? 'px-2' : 'px-4'}`}>
+          {filteredNavItems.map((item) => {
+            const isActive = pathname === item.href;
+            return (
+              <Link
+                key={item.label}
+                href={item.href}
+                title={collapsed ? item.label : undefined}
+                className={`flex h-10 items-center rounded-md text-sm transition-colors shrink-0 ${collapsed ? 'justify-center px-0' : 'gap-3 px-3'
+                  } ${isActive ? 'bg-accent text-white' : 'text-ink/70 hover:bg-surface hover:text-ink'
+                  }`}
+              >
+                <item.icon size={18} className="shrink-0" />
+                {!collapsed && <span className="truncate">{getNavLabel(item.label, lang)}</span>}
+              </Link>
+            );
+          })}
+        </nav>
+
         {/* Bottom section: user profile + toggle */}
-        <div className={`mt-auto flex flex-col gap-3 ${collapsed ? 'px-2' : 'px-4'}`}>
+        <div className={`mt-auto flex flex-col gap-3 shrink-0 ${collapsed ? 'px-2' : 'px-4'}`}>
 
           {/* User profile — only after mount */}
           {mounted && !isBootstrapping && user && !collapsed && (
@@ -705,7 +749,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                     <div className="flex flex-col gap-1.5 text-[11px] text-ink/60">
                       <div className="flex justify-between">
                         <span>{consoleLang === 'id' ? 'Platform Versi' : 'Platform Version'}</span>
-                        <span className="font-semibold text-ink">v3.1 Enterprise</span>
+                        <span className="font-semibold text-ink">v3.2 Enterprise</span>
                       </div>
                       <div className="flex justify-between">
                         <span>{consoleLang === 'id' ? 'Status DB Utama' : 'Main DB Status'}</span>

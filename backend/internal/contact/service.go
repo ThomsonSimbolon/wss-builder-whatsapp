@@ -28,19 +28,25 @@ func NewService(repo *Repository) *Service {
 // ─── DTOs ─────────────────────────────────────────────────────────────────────
 
 type CreateContactInput struct {
-	Name        string
-	Phone       string
-	Email       string
-	Notes       string
-	Source      string
-	CreatedByID *uint
+	Name          string
+	Phone         string
+	Email         string
+	Notes         string
+	Source        string
+	CreatedByID   *uint
+	Tags          string
+	IsBlacklisted bool
+	IsFavorite    bool
 }
 
 type UpdateContactInput struct {
-	Name  *string
-	Phone *string
-	Email *string
-	Notes *string
+	Name          *string
+	Phone         *string
+	Email         *string
+	Notes         *string
+	Tags          *string
+	IsBlacklisted *bool
+	IsFavorite    *bool
 }
 
 type ImportResult struct {
@@ -84,12 +90,15 @@ func (s *Service) Create(input CreateContactInput) (*Contact, error) {
 	}
 
 	c := &Contact{
-		Name:        input.Name,
-		Phone:       phone,
-		Email:       input.Email,
-		Notes:       input.Notes,
-		Source:      src,
-		CreatedByID: input.CreatedByID,
+		Name:          input.Name,
+		Phone:         phone,
+		Email:         input.Email,
+		Notes:         input.Notes,
+		Source:        src,
+		CreatedByID:   input.CreatedByID,
+		Tags:          input.Tags,
+		IsBlacklisted: input.IsBlacklisted,
+		IsFavorite:    input.IsFavorite,
 	}
 
 	if err := s.repo.Create(c); err != nil {
@@ -128,6 +137,15 @@ func (s *Service) Update(id uint, input UpdateContactInput) (*Contact, error) {
 	}
 	if input.Notes != nil {
 		c.Notes = *input.Notes
+	}
+	if input.Tags != nil {
+		c.Tags = *input.Tags
+	}
+	if input.IsBlacklisted != nil {
+		c.IsBlacklisted = *input.IsBlacklisted
+	}
+	if input.IsFavorite != nil {
+		c.IsFavorite = *input.IsFavorite
 	}
 
 	if err := s.repo.Update(c); err != nil {

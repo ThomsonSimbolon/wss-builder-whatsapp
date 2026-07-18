@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/wss-builder/backend/internal/analytics"
 	"github.com/wss-builder/backend/internal/auth"
 	"github.com/wss-builder/backend/internal/campaign"
 	"github.com/wss-builder/backend/internal/contact"
@@ -22,6 +23,7 @@ import (
 	"github.com/wss-builder/backend/internal/settings"
 	"github.com/wss-builder/backend/internal/team"
 	"github.com/wss-builder/backend/internal/template"
+	"github.com/wss-builder/backend/internal/ticket"
 	"github.com/wss-builder/backend/internal/user"
 	"github.com/wss-builder/backend/internal/worker"
 	"github.com/wss-builder/backend/internal/worker/tasks"
@@ -74,6 +76,8 @@ func main() {
 		&settings.APIKey{},
 		&settings.WebhookSetting{},
 		&settings.AuditLog{},
+		&ticket.Ticket{},
+		&ticket.TicketComment{},
 	); err != nil {
 		logger.Fatal("auto-migrate failed", zap.Error(err))
 	}
@@ -155,6 +159,10 @@ func main() {
 	}()
 
 	// ── 10. Init domain handlers ──────────────────────────────────────────
+	analyticsHandler := analytics.NewHandler(analytics.NewService(db))
+	ticketSvc := ticket.NewService(db)
+	ticketHandler := ticket.NewHandler(ticketSvc, userRepo)
+
 	handlers := &router.Handlers{
 		Auth:         auth.NewHandler(authSvc),
 		User:         user.NewHandler(userSvc),
@@ -168,6 +176,8 @@ func main() {
 		Template:     template.NewHandler(tplSvc),
 		Campaign:     campaign.NewHandler(campSvc),
 		Settings:     settings.NewHandler(settingsSvc),
+		Analytics:    analyticsHandler,
+		Ticket:       ticketHandler,
 		DB:           db,
 	}
 

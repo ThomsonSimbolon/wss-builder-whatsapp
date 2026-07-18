@@ -26,8 +26,12 @@ export function RoleGate({ children, allowedRoles, fallback }: RoleGateProps) {
   // Encode the current path as returnUrl so the user lands back here after login.
   useEffect(() => {
     if (mounted && !isBootstrapping && !accessToken) {
-      const returnUrl = encodeURIComponent(pathname);
-      router.push(`/login?returnUrl=${returnUrl}`);
+      if (pathname && pathname !== '/' && pathname !== '/dashboard') {
+        const returnUrl = encodeURIComponent(pathname);
+        router.push(`/login?returnUrl=${returnUrl}`);
+      } else {
+        router.push('/login');
+      }
     }
   }, [mounted, isBootstrapping, accessToken, router, pathname]);
 

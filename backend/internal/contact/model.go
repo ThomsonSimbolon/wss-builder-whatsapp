@@ -24,8 +24,9 @@ type Contact struct {
 	Source string `gorm:"not null;default:'manual';size:20" json:"source"` // See Source constants
 	CreatedByID *uint `gorm:"index"               json:"created_by_id,omitempty"`
 
-	// Phase 2: Tags       datatypes.JSONSlice[string]  `gorm:"type:json"`
-	// Phase 2: IsBlacklisted bool `gorm:"default:false"`
+	Tags          string `gorm:"type:text"               json:"tags,omitempty"`
+	IsBlacklisted bool   `gorm:"default:false;index"     json:"is_blacklisted"`
+	IsFavorite    bool   `gorm:"default:false;index"     json:"is_favorite"`
 	// Phase 3: GroupID    *uint `gorm:"index"` // FK → contact_groups.id
 	// Phase 3: SegmentIDs []Segment `gorm:"many2many:contact_segments;"`
 }

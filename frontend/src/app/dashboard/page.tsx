@@ -5,6 +5,7 @@ import { useState, FormEvent } from 'react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { RoleGate } from '@/components/common/RoleGate';
+import { Skeleton, CardSkeleton } from '@/components/common/Skeleton';
 import { useAppSelector } from '@/store/hooks';
 import { useGetDashboardStatsQuery } from '@/store/api/dashboardApi';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -99,8 +100,45 @@ export default function DashboardPage() {
           />
 
           {isLoading && (
-            <div className="rounded-md border border-line bg-white px-5 py-8 text-center text-sm text-ink/60 shadow-sm">
-              {lang === 'id' ? 'Memuat data statistik...' : 'Loading statistics data...'}
+            <div className="flex flex-col gap-6">
+              {(user?.role === 'admin' || user?.role === 'cs') && (
+                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                  <CardSkeleton />
+                  <CardSkeleton />
+                  <CardSkeleton />
+                  <CardSkeleton />
+                </div>
+              )}
+              {user?.role === 'marketing' && (
+                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                  <CardSkeleton />
+                  <CardSkeleton />
+                  <CardSkeleton />
+                </div>
+              )}
+              {user?.role === 'hrd' && (
+                <div className="grid gap-6 xl:grid-cols-3">
+                  <div className="flex flex-col gap-6 xl:col-span-2">
+                    <div className="rounded-md border border-line bg-white p-5 shadow-sm space-y-4">
+                      <Skeleton variant="text" className="h-4 w-48" />
+                      <div className="space-y-3">
+                        <Skeleton variant="rect" className="h-10 w-full" />
+                        <Skeleton variant="rect" className="h-10 w-full" />
+                        <Skeleton variant="rect" className="h-10 w-full" />
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex flex-col gap-6">
+                    <div className="rounded-md border border-line bg-white p-5 shadow-sm space-y-4">
+                      <Skeleton variant="text" className="h-4 w-32" />
+                      <div className="space-y-3">
+                        <Skeleton variant="rect" className="h-12 w-full" />
+                        <Skeleton variant="rect" className="h-12 w-full" />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

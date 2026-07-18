@@ -26,32 +26,32 @@ const features = [
   {
     icon: Smartphone,
     title: 'Multi-Device Management',
-    desc: 'Hubungkan banyak nomor WhatsApp dan kelola semua dari satu dashboard terpusat.',
+    desc: 'Hubungkan banyak nomor WhatsApp personal maupun business dan kelola semua dari satu dashboard terpusat.',
   },
   {
-    icon: Users,
-    title: 'Tim Kolaboratif',
-    desc: 'Admin, CS, Marketing, dan HRD bekerja bersama dengan hak akses yang terkontrol.',
+    icon: MessageSquare,
+    title: 'Inbox Terpusat CS',
+    desc: 'Semua percakapan dari berbagai nomor masuk ke satu inbox kolaboratif yang bisa didelegasikan langsung ke agen CS.',
   },
   {
     icon: Send,
     title: 'Campaign Blast',
-    desc: 'Kirim pesan massal dengan template terstruktur ke ribuan kontak secara terjadwal.',
-  },
-  {
-    icon: MessageSquare,
-    title: 'Inbox Terpusat',
-    desc: 'Semua percakapan dari berbagai nomor masuk ke satu inbox yang bisa diassign ke agen.',
-  },
-  {
-    icon: BarChart3,
-    title: 'Analitik Real-Time',
-    desc: 'Pantau performa pesan, tingkat respons, dan aktivitas tim secara langsung.',
+    desc: 'Kirim pesan massal dengan jeda aman otomatis (throttling) ke ribuan kontak secara terjadwal.',
   },
   {
     icon: Shield,
-    title: 'Keamanan Enterprise',
-    desc: 'Autentikasi berlapis, role-based access, dan audit trail untuk kepatuhan penuh.',
+    title: 'Sistem Tiket Layanan',
+    desc: 'Kelola keluhan pelanggan secara terstruktur dengan kategori, prioritas, delegasi agen, tenggat waktu, dan pelacakan SLA.',
+  },
+  {
+    icon: Users,
+    title: 'Pengayaan Kontak CRM',
+    desc: 'Kelola database kontak lengkap dengan tag warna dinamis, penanda favorit, dan perisai anti-spam (blacklist) otomatis.',
+  },
+  {
+    icon: BarChart3,
+    title: 'Analitik Real-Time & Audit',
+    desc: 'Pantau kecepatan respons agen, volume pesan harian, audit keamanan operator, dan performa tim secara live.',
   },
 ];
 

@@ -25,6 +25,7 @@ export type Message = {
   type: string;
   body: string;
   status: string;
+  is_internal_note?: boolean;
   response_time?: number; // SLA response time in seconds
   created_at: string;
 };
@@ -33,19 +34,36 @@ type ApiResponse<T> = { success: true; data: T };
 
 export const inboxApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
-    getConversations: builder.query<ApiResponse<Conversation[]>, void>({
-      query: () => '/api/inbox',
+    getConversations: builder.query<ApiResponse<Conversation[]>, {
+      status?: string;
+      assigned_to?: number;
+      device_id?: number;
+      search?: string;
+      page?: number;
+      per_page?: number;
+    }>({
+      query: (params) => ({
+        url: '/api/inbox',
+        params: {
+          page: params?.page ?? 1,
+          per_page: params?.per_page ?? 50,
+          ...(params.status && { status: params.status }),
+          ...(params.assigned_to && { assigned_to: params.assigned_to }),
+          ...(params.device_id && { device_id: params.device_id }),
+          ...(params.search && { search: params.search }),
+        },
+      }),
       providesTags: ['Conversation'],
     }),
     getMessages: builder.query<ApiResponse<Message[]>, number>({
       query: (conversationId) => `/api/inbox/${conversationId}/messages`,
       providesTags: (result, error, arg) => [{ type: 'Conversation', id: `MSG_${arg}` }],
     }),
-    sendMessage: builder.mutation<ApiResponse<Message>, { conversationId: number; body: string }>({
-      query: ({ conversationId, body }) => ({
+    sendMessage: builder.mutation<ApiResponse<Message>, { conversationId: number; body: string; is_internal_note?: boolean }>({
+      query: ({ conversationId, body, is_internal_note }) => ({
         url: `/api/inbox/${conversationId}/messages`,
         method: 'POST',
-        body: { body },
+        body: { type: 'text', body, is_internal_note },
       }),
       invalidatesTags: (result, error, { conversationId }) => [
         'Conversation',
@@ -56,7 +74,7 @@ export const inboxApi = baseApi.injectEndpoints({
       query: ({ conversationId, userId }) => ({
         url: `/api/inbox/${conversationId}/assign`,
         method: 'POST',
-        body: { user_id: userId },
+        body: { assigned_to: userId ?? null },
       }),
       invalidatesTags: ['Conversation'],
     }),

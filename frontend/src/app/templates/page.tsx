@@ -4,6 +4,8 @@ import { FileText, Plus, ShieldAlert, Trash2, Eye, Clipboard, X } from 'lucide-r
 import { FormEvent, useMemo, useState } from 'react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { DashboardShell } from '@/components/layout/DashboardShell';
+import { RoleGate } from '@/components/common/RoleGate';
+import { TemplateCardSkeleton } from '@/components/common/Skeleton';
 import { useAppSelector } from '@/store/hooks';
 import { useTranslation } from '@/hooks/useTranslation';
 import {
@@ -13,7 +15,6 @@ import {
   useDeleteTemplateMutation,
   MessageTemplate,
 } from '@/store/api/templateApi';
-import { RoleGate } from '@/components/common/RoleGate';
 
 type ApiError = {
   data?: { error?: { message?: string } };
@@ -166,7 +167,14 @@ export default function TemplatesPage() {
               </div>
 
               <div className="p-5">
-                {loadingTemplates ? <div className="text-sm text-ink/60 py-4">{lang === 'id' ? 'Memuat data template...' : 'Loading templates...'}</div> : null}
+                {loadingTemplates ? (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <TemplateCardSkeleton />
+                    <TemplateCardSkeleton />
+                    <TemplateCardSkeleton />
+                    <TemplateCardSkeleton />
+                  </div>
+                ) : null}
                 {!loadingTemplates && templates.length === 0 ? (
                   <div className="text-sm text-ink/60 py-8 text-center">
                     {lang === 'id' ? 'Belum ada template pesan.' : 'No message templates available.'}

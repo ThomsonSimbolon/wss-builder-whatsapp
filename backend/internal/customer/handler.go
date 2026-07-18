@@ -119,6 +119,25 @@ func (h *Handler) Update(c *gin.Context) {
 	response.Success(c, cust)
 }
 
+func (h *Handler) GetTimeline(c *gin.Context) {
+	id, err := parseID(c)
+	if err != nil {
+		response.BadRequest(c, "Invalid customer ID")
+		return
+	}
+
+	timeline, err := h.svc.GetTimeline(id)
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			response.NotFound(c, "Customer")
+			return
+		}
+		response.InternalError(c)
+		return
+	}
+	response.Success(c, timeline)
+}
+
 // History returns the conversation history for a customer.
 // This calls the inbox repository — handled in the inbox module.
 // The actual handler is in inbox, referenced here as a route alias.
@@ -129,6 +148,7 @@ func (h *Handler) RegisterRoutes(rg *gin.RouterGroup, authMW gin.HandlerFunc) {
 		customers.GET("", h.List)
 		customers.POST("", writeMW, h.Create)
 		customers.GET("/:id", h.GetByID)
+		customers.GET("/:id/timeline", h.GetTimeline)
 		customers.PUT("/:id", writeMW, h.Update)
 		// GET /:id/history is registered by the inbox handler to avoid circular deps
 	}

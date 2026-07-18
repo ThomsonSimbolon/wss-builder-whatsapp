@@ -1,12 +1,12 @@
 'use client';
 
-import { Eye, FileSpreadsheet, Plus, Search, ShieldAlert, Upload, Users, Send, X } from 'lucide-react';
+import { Eye, FileSpreadsheet, Plus, Star, Search, ShieldAlert, Upload, Users, Send, X } from 'lucide-react';
 import { FormEvent, useMemo, useState } from 'react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { RoleGate } from '@/components/common/RoleGate';
 import { useTranslation } from '@/hooks/useTranslation';
-import { Contact, useCreateContactMutation, useGetContactsQuery, useImportContactsMutation, useSendManualMessageMutation } from '@/store/api/contactApi';
+import { Contact, useCreateContactMutation, useGetContactsQuery, useImportContactsMutation, useSendManualMessageMutation, useUpdateContactMutation } from '@/store/api/contactApi';
 import { Segment, useCreateSegmentMutation, useGetSegmentsQuery, usePreviewSegmentMutation } from '@/store/api/segmentApi';
 import { useGetDevicesQuery } from '@/store/api/deviceApi';
 import { useGetTemplatesQuery } from '@/store/api/templateApi';
@@ -87,6 +87,7 @@ export default function ContactsPage() {
   const [sendManualMessage] = useSendManualMessageMutation();
 
   const [createContact, { isLoading: creatingContact }] = useCreateContactMutation();
+  const [updateContact] = useUpdateContactMutation();
   const [importContacts, { isLoading: importingContacts }] = useImportContactsMutation();
   const [createSegment, { isLoading: creatingSegment }] = useCreateSegmentMutation();
   const [previewSegment, { isLoading: previewingSegment }] = usePreviewSegmentMutation();
@@ -215,6 +216,22 @@ export default function ContactsPage() {
     }
   }
 
+  async function handleToggleFavorite(contact: Contact) {
+    try {
+      await updateContact({ id: contact.id, isFavorite: !contact.isFavorite }).unwrap();
+    } catch (err) {
+      setError(getErrorMessage(err, lang === 'id' ? 'Gagal mengubah status favorit.' : 'Failed to update favorite status.'));
+    }
+  }
+
+  async function handleToggleBlacklist(contact: Contact) {
+    try {
+      await updateContact({ id: contact.id, isBlacklisted: !contact.isBlacklisted }).unwrap();
+    } catch (err) {
+      setError(getErrorMessage(err, lang === 'id' ? 'Gagal mengubah status blacklist.' : 'Failed to update blacklist status.'));
+    }
+  }
+
   return (
     <DashboardShell>
       <RoleGate allowedRoles={['admin', 'cs', 'marketing', 'hrd']}>
@@ -254,24 +271,62 @@ export default function ContactsPage() {
                 <div key={contact.id} className="grid gap-3 px-5 py-4 md:grid-cols-[1fr_auto] md:items-center">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <p className="font-medium text-ink">{(page - 1) * 10 + index + 1}. {contact.name || (lang === 'id' ? 'Tanpa nama' : 'No name')}</p>
+                      <p className="font-medium text-ink flex items-center gap-2">
+                        {(page - 1) * 10 + index + 1}. {contact.name || (lang === 'id' ? 'Tanpa nama' : 'No name')}
+                        {contact.isFavorite ? (
+                          <Star className="fill-amber-400 text-amber-400 shrink-0" size={14} />
+                        ) : null}
+                        {contact.isBlacklisted ? (
+                          <span className="rounded px-1.5 py-0.2 text-[9px] font-bold text-red-700 bg-red-50 border border-red-100 uppercase shrink-0 tracking-wider">
+                            {lang === 'id' ? 'Daftar Hitam' : 'Blacklisted'}
+                          </span>
+                        ) : null}
+                      </p>
                       {contact.optOut ? <span className="rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-xs text-red-700">Opt-out</span> : null}
                     </div>
                     <p className="mt-1 text-sm text-ink/60">{contact.phoneNumber}</p>
                   </div>
-                  <div className="flex flex-wrap items-center gap-3 md:justify-end">
-                    {(contact.labels ?? []).length === 0 ? <span className="text-sm text-ink/45">{lang === 'id' ? 'Tanpa label' : 'No labels'}</span> : null}
+                  <div className="flex flex-wrap items-center gap-2 md:justify-end">
+                    {(contact.labels ?? []).length === 0 ? <span className="text-xs text-ink/40 mr-1">{lang === 'id' ? 'Tanpa label' : 'No labels'}</span> : null}
                     {(contact.labels ?? []).map((label) => (
-                      <span key={label.id} className="rounded-full border px-2 py-0.5 text-xs" style={{ borderColor: label.color, color: label.color }}>
+                      <span key={label.id} className="rounded-full border px-2 py-0.5 text-[10px] font-semibold" style={{ borderColor: label.color, color: label.color }}>
                         {label.name}
                       </span>
                     ))}
+                    
+                    {/* Favorite Star Button */}
+                    <button
+                      type="button"
+                      onClick={() => handleToggleFavorite(contact)}
+                      className={`inline-flex h-8 w-8 items-center justify-center rounded-md border border-line bg-white hover:bg-surface text-ink/50 transition-colors shadow-xs outline-none`}
+                      title={contact.isFavorite ? (lang === 'id' ? 'Hapus Terfavorit' : 'Remove Favorite') : (lang === 'id' ? 'Jadikan Terfavorit' : 'Mark Favorite')}
+                    >
+                      <Star
+                        size={13}
+                        className={contact.isFavorite ? "fill-amber-400 text-amber-400" : "text-ink/35"}
+                      />
+                    </button>
+
+                    {/* Blacklist Shield Button */}
+                    <button
+                      type="button"
+                      onClick={() => handleToggleBlacklist(contact)}
+                      className={`inline-flex h-8 w-8 items-center justify-center rounded-md border ${
+                        contact.isBlacklisted
+                          ? 'border-red-200 bg-red-50 text-red-600 hover:bg-red-100'
+                          : 'border-line bg-white text-ink/35 hover:bg-surface'
+                      } transition-colors shadow-xs outline-none`}
+                      title={contact.isBlacklisted ? (lang === 'id' ? 'Buka Blokir' : 'Unblock') : (lang === 'id' ? 'Blokir Kontak' : 'Block Contact')}
+                    >
+                      <ShieldAlert size={13} className={contact.isBlacklisted ? "text-red-600" : "text-ink/35"} />
+                    </button>
+
                     {user?.role === 'marketing' && (
                       <button
                         onClick={() => handleOpenSendModal(contact)}
-                        className="flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition-colors shadow-sm"
+                        className="flex items-center gap-1.5 h-8 rounded-md border border-emerald-200 bg-emerald-50 px-3 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition-colors shadow-xs"
                       >
-                        <Send size={13} />
+                        <Send size={12} />
                         {lang === 'id' ? 'Kirim Pesan' : 'Send Message'}
                       </button>
                     )}

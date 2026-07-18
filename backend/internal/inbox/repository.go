@@ -30,16 +30,25 @@ type ListParams struct {
 }
 
 func (r *Repository) ListConversations(params ListParams) ([]Conversation, int64, error) {
-	q := r.db.Model(&Conversation{})
+	q := r.db.Model(&Conversation{}).
+		Select("conversations.*, contacts.phone AS phone_number, contacts.name AS customer_name").
+		Joins("LEFT JOIN contacts ON contacts.id = conversations.contact_id")
 
 	if params.Status != "" {
-		q = q.Where("status = ?", params.Status)
+		if params.Status == "open" {
+			q = q.Where("conversations.status IN ('unassigned', 'assigned')")
+		} else {
+			q = q.Where("conversations.status = ?", params.Status)
+		}
 	}
 	if params.AssignedTo != nil {
-		q = q.Where("assigned_to = ?", *params.AssignedTo)
+		q = q.Where("conversations.assigned_to = ?", *params.AssignedTo)
 	}
 	if params.DeviceID != nil {
-		q = q.Where("device_id = ?", *params.DeviceID)
+		q = q.Where("conversations.device_id = ?", *params.DeviceID)
+	}
+	if params.Search != "" {
+		q = q.Where("contacts.name LIKE ? OR contacts.phone LIKE ?", "%"+params.Search+"%", "%"+params.Search+"%")
 	}
 
 	var total int64
@@ -49,8 +58,9 @@ func (r *Repository) ListConversations(params ListParams) ([]Conversation, int64
 
 	offset := (params.Page - 1) * params.PerPage
 	var convs []Conversation
-	if err := q.Offset(offset).Limit(params.PerPage).
-		Order("last_message_at DESC").
+	if err := q.Preload("AssignedUser").
+		Offset(offset).Limit(params.PerPage).
+		Order("conversations.last_message_at DESC").
 		Find(&convs).Error; err != nil {
 		return nil, 0, fmt.Errorf("inbox.repository: list conv: %w", err)
 	}
@@ -60,7 +70,11 @@ func (r *Repository) ListConversations(params ListParams) ([]Conversation, int64
 
 func (r *Repository) FindConversationByID(id uint) (*Conversation, error) {
 	var c Conversation
-	if err := r.db.First(&c, id).Error; err != nil {
+	err := r.db.Select("conversations.*, contacts.phone AS phone_number, contacts.name AS customer_name").
+		Joins("LEFT JOIN contacts ON contacts.id = conversations.contact_id").
+		Preload("AssignedUser").
+		First(&c, id).Error
+	if err != nil {
 		return nil, fmt.Errorf("inbox.repository: find conv by id: %w", err)
 	}
 	return &c, nil
@@ -68,7 +82,12 @@ func (r *Repository) FindConversationByID(id uint) (*Conversation, error) {
 
 func (r *Repository) FindConversationByWaID(waID string) (*Conversation, error) {
 	var c Conversation
-	if err := r.db.Where("wa_id = ?", waID).First(&c).Error; err != nil {
+	err := r.db.Select("conversations.*, contacts.phone AS phone_number, contacts.name AS customer_name").
+		Joins("LEFT JOIN contacts ON contacts.id = conversations.contact_id").
+		Preload("AssignedUser").
+		Where("conversations.wa_id = ?", waID).
+		First(&c).Error
+	if err != nil {
 		return nil, fmt.Errorf("inbox.repository: find conv by wa_id: %w", err)
 	}
 	return &c, nil
@@ -76,9 +95,13 @@ func (r *Repository) FindConversationByWaID(waID string) (*Conversation, error) 
 
 func (r *Repository) FindConversationByContact(deviceID, contactID uint) (*Conversation, error) {
 	var c Conversation
-	if err := r.db.Where("device_id = ? AND contact_id = ?", deviceID, contactID).
-		Order("created_at DESC").
-		First(&c).Error; err != nil {
+	err := r.db.Select("conversations.*, contacts.phone AS phone_number, contacts.name AS customer_name").
+		Joins("LEFT JOIN contacts ON contacts.id = conversations.contact_id").
+		Preload("AssignedUser").
+		Where("conversations.device_id = ? AND conversations.contact_id = ?", deviceID, contactID).
+		Order("conversations.created_at DESC").
+		First(&c).Error
+	if err != nil {
 		return nil, fmt.Errorf("inbox.repository: find conv by contact: %w", err)
 	}
 	return &c, nil
@@ -154,6 +177,14 @@ func (r *Repository) UpdateMessageStatus(_ context.Context, messageID uint, stat
 	}
 	if err := r.db.Model(&Message{}).Where("id = ?", messageID).Updates(updates).Error; err != nil {
 		return fmt.Errorf("inbox.repository: update message status: %w", err)
+	}
+	return nil
+}
+
+// UpdateMessageStatusWithoutContext updates message status without context (used by internal notes).
+func (r *Repository) UpdateMessageStatusWithoutContext(messageID uint, status string) error {
+	if err := r.db.Model(&Message{}).Where("id = ?", messageID).Update("status", status).Error; err != nil {
+		return fmt.Errorf("inbox.repository: update message status without context: %w", err)
 	}
 	return nil
 }

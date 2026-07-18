@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/wss-builder/backend/pkg/logger"
@@ -22,15 +23,17 @@ import (
 //   - phoneNumber (camelCase, not "phone")
 //   - labels, optOut, customFields — Phase 2 features, returned as safe empty defaults
 type ContactResponse struct {
-	ID           string                 `json:"id"`
-	Name         string                 `json:"name"`
-	PhoneNumber  string                 `json:"phoneNumber"`
-	Email        string                 `json:"email,omitempty"`
-	Notes        string                 `json:"notes,omitempty"`
-	Source       string                 `json:"source"`
-	OptOut       bool                   `json:"optOut"`
-	Labels       []labelDTO             `json:"labels"`        // always array, never null
-	CustomFields map[string]interface{} `json:"customFields"` // always object, never null
+	ID            string                 `json:"id"`
+	Name          string                 `json:"name"`
+	PhoneNumber   string                 `json:"phoneNumber"`
+	Email         string                 `json:"email,omitempty"`
+	Notes         string                 `json:"notes,omitempty"`
+	Source        string                 `json:"source"`
+	OptOut        bool                   `json:"optOut"`
+	Labels        []labelDTO             `json:"labels"`        // always array, never null
+	CustomFields  map[string]interface{} `json:"customFields"` // always object, never null
+	IsBlacklisted bool                   `json:"isBlacklisted"`
+	IsFavorite    bool                   `json:"isFavorite"`
 }
 
 type labelDTO struct {
@@ -41,17 +44,55 @@ type labelDTO struct {
 
 // toResponse converts a Contact model to the frontend-compatible ContactResponse.
 func toResponse(c *Contact) ContactResponse {
-	return ContactResponse{
-		ID:           fmt.Sprintf("%d", c.ID),
-		Name:         c.Name,
-		PhoneNumber:  c.Phone,
-		Email:        c.Email,
-		Notes:        c.Notes,
-		Source:       c.Source,
-		OptOut:       false,                   // Phase 2
-		Labels:       []labelDTO{},            // Phase 2 — empty slice, never null
-		CustomFields: map[string]interface{}{}, // Phase 2 — empty map, never null
+	var labels []labelDTO
+	if c.Tags != "" {
+		parts := strings.Split(c.Tags, ",")
+		for _, tag := range parts {
+			tag = strings.TrimSpace(tag)
+			if tag != "" {
+				labels = append(labels, labelDTO{
+					ID:    tag,
+					Name:  tag,
+					Color: getLabelColor(tag),
+				})
+			}
+		}
 	}
+	if labels == nil {
+		labels = []labelDTO{}
+	}
+
+	return ContactResponse{
+		ID:            fmt.Sprintf("%d", c.ID),
+		Name:          c.Name,
+		PhoneNumber:   c.Phone,
+		Email:         c.Email,
+		Notes:         c.Notes,
+		Source:        c.Source,
+		OptOut:        false,
+		Labels:        labels,
+		CustomFields:  map[string]interface{}{},
+		IsBlacklisted: c.IsBlacklisted,
+		IsFavorite:    c.IsFavorite,
+	}
+}
+
+func getLabelColor(tag string) string {
+	colors := []string{
+		"#0284c7", // sky
+		"#16a34a", // green
+		"#ea580c", // orange
+		"#e11d48", // rose
+		"#7c3aed", // violet
+		"#2563eb", // blue
+		"#db2777", // pink
+		"#ca8a04", // yellow
+	}
+	var sum int
+	for _, ch := range tag {
+		sum += int(ch)
+	}
+	return colors[sum%len(colors)]
 }
 
 // toResponseList converts a slice of Contact to []ContactResponse.
@@ -93,10 +134,14 @@ func (r createContactRequest) resolvePhone() string {
 }
 
 type updateContactRequest struct {
-	Name  *string `json:"name"  binding:"omitempty,min=1,max=255"`
-	Phone *string `json:"phone"`
-	Email *string `json:"email" binding:"omitempty,email"`
-	Notes *string `json:"notes"`
+	Name          *string  `json:"name"  binding:"omitempty,min=1,max=255"`
+	Phone         *string  `json:"phone"`
+	PhoneNumber   *string  `json:"phoneNumber"`
+	Email         *string  `json:"email" binding:"omitempty,email"`
+	Notes         *string  `json:"notes"`
+	Labels        []string `json:"labels"`
+	IsBlacklisted *bool    `json:"isBlacklisted"`
+	IsFavorite    *bool    `json:"isFavorite"`
 }
 
 // ─── Handlers ─────────────────────────────────────────────────────────────────
@@ -158,12 +203,20 @@ func (h *Handler) Create(c *gin.Context) {
 		creatorPtr = &creatorID
 	}
 
+	var tagsStr string
+	if len(req.Labels) > 0 {
+		tagsStr = strings.Join(req.Labels, ",")
+	}
+
 	contact, err := h.svc.Create(CreateContactInput{
-		Name:        req.Name,
-		Phone:       phone,
-		Email:       req.Email,
-		Notes:       req.Notes,
-		CreatedByID: creatorPtr,
+		Name:          req.Name,
+		Phone:         phone,
+		Email:         req.Email,
+		Notes:         req.Notes,
+		CreatedByID:   creatorPtr,
+		Tags:          tagsStr,
+		IsBlacklisted: false,
+		IsFavorite:    false,
 	})
 	if err != nil {
 		if errors.Is(err, ErrPhoneTaken) {
@@ -190,11 +243,27 @@ func (h *Handler) Update(c *gin.Context) {
 		return
 	}
 
+	var phonePtr *string
+	if req.PhoneNumber != nil {
+		phonePtr = req.PhoneNumber
+	} else if req.Phone != nil {
+		phonePtr = req.Phone
+	}
+
+	var tagsPtr *string
+	if req.Labels != nil {
+		t := strings.Join(req.Labels, ",")
+		tagsPtr = &t
+	}
+
 	contact, err := h.svc.Update(id, UpdateContactInput{
-		Name:  req.Name,
-		Phone: req.Phone,
-		Email: req.Email,
-		Notes: req.Notes,
+		Name:          req.Name,
+		Phone:         phonePtr,
+		Email:         req.Email,
+		Notes:         req.Notes,
+		Tags:          tagsPtr,
+		IsBlacklisted: req.IsBlacklisted,
+		IsFavorite:    req.IsFavorite,
 	})
 	if err != nil {
 		switch {

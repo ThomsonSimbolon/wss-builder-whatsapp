@@ -6,6 +6,7 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { RoleGate } from '@/components/common/RoleGate';
 import { Pagination } from '@/components/common/Pagination';
+import { QuickReplyCardSkeleton } from '@/components/common/Skeleton';
 import { useTranslation } from '@/hooks/useTranslation';
 import {
   useGetQuickRepliesQuery,
@@ -104,8 +105,10 @@ export default function QuickRepliesPage() {
           </div>
 
           {isLoading ? (
-            <div className="rounded-md border border-line bg-white py-8 text-center text-sm text-ink/65">
-              {lang === 'id' ? 'Memuat template balasan...' : 'Loading reply templates...'}
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <QuickReplyCardSkeleton />
+              <QuickReplyCardSkeleton />
+              <QuickReplyCardSkeleton />
             </div>
           ) : (
             <div className="flex flex-col gap-6">

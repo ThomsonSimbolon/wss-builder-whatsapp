@@ -30,9 +30,44 @@ export function LoginForm() {
 
     try {
       const result = await login({ email, password }).unwrap();
+      const userRole = result.data.user.role;
+
+      // Validate route permissions for returnUrl
+      let targetUrl = returnUrl;
+      const pathToCheck = targetUrl.split('?')[0];
+
+      const routePermissions: Record<string, string[]> = {
+        '/users': ['admin'],
+        '/devices': ['admin'],
+        '/sessions': ['admin'],
+        '/settings': ['admin'],
+        '/inbox': ['admin', 'cs'],
+        '/quick-replies': ['admin', 'cs'],
+        '/customers': ['admin', 'cs', 'hrd'],
+        '/tickets': ['admin', 'cs', 'hrd'],
+        '/contacts': ['admin', 'cs', 'marketing', 'hrd'],
+        '/templates': ['marketing'],
+        '/campaigns': ['admin', 'marketing'],
+        '/teams': ['admin', 'cs', 'marketing', 'hrd'],
+      };
+
+      let isAllowed = true;
+      for (const [route, roles] of Object.entries(routePermissions)) {
+        if (pathToCheck === route || pathToCheck.startsWith(route + '/')) {
+          if (!roles.includes(userRole)) {
+            isAllowed = false;
+            break;
+          }
+        }
+      }
+
+      if (!isAllowed) {
+        targetUrl = '/dashboard';
+      }
+
       // result.data now includes { accessToken, refreshToken, user }
       dispatch(authActions.setSession(result.data));
-      router.push(returnUrl);
+      router.push(targetUrl);
     } catch (_err) {
       setError(trans('loginError'));
     }

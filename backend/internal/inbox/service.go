@@ -9,7 +9,9 @@ import (
 	"github.com/hibiken/asynq"
 	"github.com/wss-builder/backend/internal/contact"
 	"github.com/wss-builder/backend/internal/worker/tasks"
+	"github.com/wss-builder/backend/pkg/logger"
 	"go.mau.fi/whatsmeow/types"
+	"go.uber.org/zap"
 	"gorm.io/gorm"
 )
 
@@ -37,6 +39,7 @@ type SendMessageInput struct {
 	Type           string // "text" | "image" | "document"
 	Body           string
 	MediaURL       string
+	IsInternalNote bool   // Internal note vs customer reply
 }
 
 // ─── Service methods ──────────────────────────────────────────────────────────
@@ -95,8 +98,13 @@ func (s *Service) Assign(conversationID uint, csUserID uint) (*Conversation, err
 		return nil, fmt.Errorf("inbox.service: assign: %w", err)
 	}
 
-	conv.AssignedTo = &csUserID
-	conv.Status = ConvStatusAssigned
+	if csUserID == 0 {
+		conv.AssignedTo = nil
+		conv.Status = ConvStatusUnassigned
+	} else {
+		conv.AssignedTo = &csUserID
+		conv.Status = ConvStatusAssigned
+	}
 
 	if err := s.repo.UpdateConversation(conv); err != nil {
 		return nil, fmt.Errorf("inbox.service: assign: update: %w", err)
@@ -150,6 +158,7 @@ func (s *Service) SendReply(input SendMessageInput) (*Message, error) {
 		MediaURL:       input.MediaURL,
 		Status:         MsgStatusQueued,
 		ResponseTime:   responseTime,
+		IsInternalNote: input.IsInternalNote,
 	}
 
 	if err := s.repo.CreateMessage(msg); err != nil {
@@ -167,18 +176,26 @@ func (s *Service) SendReply(input SendMessageInput) (*Message, error) {
 		recipientJID = fmt.Sprintf("@s.whatsapp.net")
 	}
 
-	// Enqueue outbound message task via Asynq
-	if err := tasks.EnqueueOutboundMessage(s.asynqClient, tasks.OutboundPayload{
-		DeviceID:     conv.DeviceID,
-		RecipientJID: recipientJID,
-		MessageID:    msg.ID,
-		Type:         input.Type,
-		Body:         input.Body,
-		MediaURL:     input.MediaURL,
-	}); err != nil {
-		// Best effort: the message is already in DB as "queued",
-		// the Asynq server will not pick it up but it's visible in DB
-		return msg, fmt.Errorf("inbox.service: enqueue message: %w", err)
+	// Enqueue outbound message task via Asynq — skip for internal notes
+	if !input.IsInternalNote {
+		if err := tasks.EnqueueOutboundMessage(s.asynqClient, tasks.OutboundPayload{
+			DeviceID:     conv.DeviceID,
+			RecipientJID: recipientJID,
+			MessageID:    msg.ID,
+			Type:         input.Type,
+			Body:         input.Body,
+			MediaURL:     input.MediaURL,
+		}); err != nil {
+			// Best effort: the message is already in DB as "queued",
+			// the Asynq server will not pick it up but it's visible in DB
+			return msg, fmt.Errorf("inbox.service: enqueue message: %w", err)
+		}
+	} else {
+		// Internal notes are saved directly as "sent" — not sent to WhatsApp
+		msg.Status = MsgStatusSent
+		if err := s.repo.UpdateMessageStatus(context.Background(), msg.ID, MsgStatusSent, ""); err != nil {
+			logger.Warn("inbox.service: failed to update internal note status", zap.Error(err))
+		}
 	}
 
 	return msg, nil
@@ -200,6 +217,11 @@ func (s *Service) ProcessInboundMessage(ctx context.Context, payload tasks.Inbou
 	ctct, err := s.contactSvc.FindOrCreateByPhone(phone, phone)
 	if err != nil {
 		return fmt.Errorf("inbox.service: find/create contact: %w", err)
+	}
+
+	if ctct.IsBlacklisted {
+		// Silently drop incoming messages from blacklisted numbers
+		return nil
 	}
 
 	// Find or create conversation

@@ -11,6 +11,7 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { RoleGate } from '@/components/common/RoleGate';
 import { Pagination } from '@/components/common/Pagination';
+import { AuditLogTableRowSkeleton } from '@/components/common/Skeleton';
 import {
   useGetAPIKeysQuery,
   useCreateAPIKeyMutation,
@@ -152,50 +153,50 @@ export default function SettingsPage() {
           />
 
           {/* TAB HEADERS */}
-          <div className="flex border-b border-line overflow-x-auto whitespace-nowrap bg-white rounded-md p-1 shadow-sm gap-1">
+          <div className="flex gap-1.5 rounded-xl bg-surface/85 p-1.5 border border-line/65 w-fit shadow-xs overflow-x-auto whitespace-nowrap">
             <button
               onClick={() => setActiveTab('general')}
-              className={`flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-md transition-all ${
+              className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all duration-200 outline-none ${
                 activeTab === 'general'
-                  ? 'bg-accent text-white shadow-sm'
-                  : 'text-ink/65 hover:bg-surface hover:text-ink'
+                  ? 'bg-white text-accent shadow-xs scale-[1.02]'
+                  : 'text-ink/65 hover:text-ink hover:bg-white/45'
               }`}
             >
-              <Settings size={16} />
-              {t.general}
+              <Settings size={15} className={activeTab === 'general' ? 'text-accent' : 'text-ink/45'} />
+              <span>{t.general}</span>
             </button>
             <button
               onClick={() => setActiveTab('users')}
-              className={`flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-md transition-all ${
+              className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all duration-200 outline-none ${
                 activeTab === 'users'
-                  ? 'bg-accent text-white shadow-sm'
-                  : 'text-ink/65 hover:bg-surface hover:text-ink'
+                  ? 'bg-white text-accent shadow-xs scale-[1.02]'
+                  : 'text-ink/65 hover:text-ink hover:bg-white/45'
               }`}
             >
-              <Users size={16} />
-              {t.usersAndRoles}
+              <Users size={15} className={activeTab === 'users' ? 'text-accent' : 'text-ink/45'} />
+              <span>{t.usersAndRoles}</span>
             </button>
             <button
               onClick={() => setActiveTab('api')}
-              className={`flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-md transition-all ${
+              className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all duration-200 outline-none ${
                 activeTab === 'api'
-                  ? 'bg-accent text-white shadow-sm'
-                  : 'text-ink/65 hover:bg-surface hover:text-ink'
+                  ? 'bg-white text-accent shadow-xs scale-[1.02]'
+                  : 'text-ink/65 hover:text-ink hover:bg-white/45'
               }`}
             >
-              <Webhook size={16} />
-              {t.apiAndWebhook}
+              <Webhook size={15} className={activeTab === 'api' ? 'text-accent' : 'text-ink/45'} />
+              <span>{t.apiAndWebhook}</span>
             </button>
             <button
               onClick={() => setActiveTab('audit')}
-              className={`flex items-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-md transition-all ${
+              className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-all duration-200 outline-none ${
                 activeTab === 'audit'
-                  ? 'bg-accent text-white shadow-sm'
-                  : 'text-ink/65 hover:bg-surface hover:text-ink'
+                  ? 'bg-white text-accent shadow-xs scale-[1.02]'
+                  : 'text-ink/65 hover:text-ink hover:bg-white/45'
               }`}
             >
-              <FileText size={16} />
-              {t.auditLogs}
+              <FileText size={15} className={activeTab === 'audit' ? 'text-accent' : 'text-ink/45'} />
+              <span>{t.auditLogs}</span>
             </button>
           </div>
 
@@ -696,7 +697,22 @@ function AuditLogsTab({ t }: { t: typeof dict['id'] }) {
       </div>
 
       {isLoading ? (
-        <div className="py-8 text-center text-xs text-ink/60">Memuat audit log...</div>
+        <div className="border border-line rounded-lg overflow-hidden shadow-xs bg-white">
+          <table className="w-full text-left text-xs">
+            <thead>
+              <tr className="border-b border-line bg-surface text-[10px] font-bold uppercase tracking-wider text-ink/60">
+                <th className="px-4 py-3 w-[150px]">{t.timeColumn}</th>
+                <th className="px-4 py-3">{t.userColumn}</th>
+                <th className="px-4 py-3">{t.actionColumn}</th>
+                <th className="px-4 py-3">{t.targetColumn}</th>
+                <th className="px-4 py-3 w-[120px]">{t.ipColumn}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <AuditLogTableRowSkeleton rows={5} />
+            </tbody>
+          </table>
+        </div>
       ) : (
         <div className="border border-line rounded-lg overflow-hidden flex flex-col justify-between shadow-xs bg-white">
           <div className="overflow-x-auto">

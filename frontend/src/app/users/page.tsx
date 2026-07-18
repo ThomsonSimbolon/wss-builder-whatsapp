@@ -6,6 +6,7 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { RoleGate } from '@/components/common/RoleGate';
 import { Pagination } from '@/components/common/Pagination';
+import { UserTableRowSkeleton } from '@/components/common/Skeleton';
 import { useTranslation } from '@/hooks/useTranslation';
 import {
   useGetUsersQuery,
@@ -103,8 +104,21 @@ export default function UsersPage() {
           </div>
 
           {isLoading ? (
-            <div className="rounded-md border border-line bg-white py-8 text-center text-sm text-ink/65">
-              {lang === 'id' ? 'Memuat daftar user...' : 'Loading user list...'}
+            <div className="rounded-md border border-line bg-white shadow-sm overflow-hidden">
+              <table className="w-full text-left text-sm text-ink">
+                <thead>
+                  <tr className="border-b border-line bg-surface text-xs font-semibold uppercase tracking-wider text-ink/60">
+                    <th className="px-5 py-3 w-12 text-center">{trans('colNo')}</th>
+                    <th className="px-5 py-3">{trans('colName')}</th>
+                    <th className="px-5 py-3">{trans('colEmail')}</th>
+                    <th className="px-5 py-3">{trans('colRole')}</th>
+                    <th className="px-5 py-3 text-right">{trans('colAction')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <UserTableRowSkeleton rows={5} />
+                </tbody>
+              </table>
             </div>
           ) : (
             <div className="rounded-md border border-line bg-white shadow-sm overflow-hidden flex flex-col justify-between">
@@ -199,7 +213,7 @@ export default function UsersPage() {
                     </div>
                   )}
 
-                  <div className="flex flex-col gap-1">
+                  <div className="flex flex-col gap-1.5">
                     <label className="text-xs font-semibold text-ink/75">{trans('userFormName')}</label>
                     <input
                       type="text"
@@ -207,11 +221,11 @@ export default function UsersPage() {
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder={lang === 'id' ? 'Masukkan nama' : 'Enter full name'}
-                      className="rounded border border-line px-3 py-1.5 text-sm focus:border-accent focus:outline-none"
+                      className="rounded-md border border-line px-3 py-2 text-sm outline-none transition-all duration-200 focus:border-accent focus:ring-1 focus:ring-accent/35 bg-white text-ink"
                     />
                   </div>
 
-                  <div className="flex flex-col gap-1">
+                  <div className="flex flex-col gap-1.5">
                     <label className="text-xs font-semibold text-ink/75">{trans('colEmail')}</label>
                     <input
                       type="email"
@@ -219,18 +233,18 @@ export default function UsersPage() {
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="staf@email.com"
-                      className="rounded border border-line px-3 py-1.5 text-sm focus:border-accent focus:outline-none"
+                      className="rounded-md border border-line px-3 py-2 text-sm outline-none transition-all duration-200 focus:border-accent focus:ring-1 focus:ring-accent/35 bg-white text-ink"
                     />
                   </div>
 
-                  <div className="flex flex-col gap-1">
+                  <div className="flex flex-col gap-1.5">
                     <label className="text-xs font-semibold text-ink/75">
                       {lang === 'id' ? 'Peran / Hak Akses' : 'Access Role'}
                     </label>
                     <select
                       value={role}
                       onChange={(e) => setRole(e.target.value)}
-                      className="rounded border border-line px-3 py-1.5 text-sm focus:border-accent focus:outline-none bg-white"
+                      className="rounded-md border border-line px-3 py-2 text-sm outline-none transition-all duration-200 focus:border-accent focus:ring-1 focus:ring-accent/35 bg-white text-ink"
                     >
                       <option value="cs">{trans('userRoleCs')}</option>
                       <option value="marketing">{trans('userRoleMkt')}</option>
@@ -239,7 +253,7 @@ export default function UsersPage() {
                     </select>
                   </div>
 
-                  <div className="flex flex-col gap-1">
+                  <div className="flex flex-col gap-1.5">
                     <label className="text-xs font-semibold text-ink/75">{trans('userAddPassword')}</label>
                     <input
                       type="password"
@@ -247,7 +261,7 @@ export default function UsersPage() {
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder={lang === 'id' ? 'Min. 6 karakter' : 'Min. 6 characters'}
-                      className="rounded border border-line px-3 py-1.5 text-sm focus:border-accent focus:outline-none"
+                      className="rounded-md border border-line px-3 py-2 text-sm outline-none transition-all duration-200 focus:border-accent focus:ring-1 focus:ring-accent/35 bg-white text-ink"
                     />
                   </div>
 
@@ -286,7 +300,7 @@ export default function UsersPage() {
                 </div>
 
                 <form onSubmit={handleResetPassword} className="flex flex-col gap-4">
-                  <div className="flex flex-col gap-1">
+                  <div className="flex flex-col gap-1.5">
                     <label className="text-xs font-semibold text-ink/75">{trans('userResetNewPassword')}</label>
                     <input
                       type="password"
@@ -294,7 +308,7 @@ export default function UsersPage() {
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
                       placeholder={lang === 'id' ? 'Min. 6 karakter' : 'Min. 6 characters'}
-                      className="rounded border border-line px-3 py-1.5 text-sm focus:border-accent focus:outline-none"
+                      className="rounded-md border border-line px-3 py-2 text-sm outline-none transition-all duration-200 focus:border-accent focus:ring-1 focus:ring-accent/35 bg-white text-ink"
                     />
                   </div>
 

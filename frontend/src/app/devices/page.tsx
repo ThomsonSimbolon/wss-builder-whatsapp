@@ -6,6 +6,7 @@ import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { RoleGate } from '@/components/common/RoleGate';
+import { DeviceListItemSkeleton } from '@/components/common/Skeleton';
 import { useTranslation } from '@/hooks/useTranslation';
 import {
   useCreateDeviceMutation,
@@ -186,7 +187,9 @@ export default function DevicesPage() {
                   {trans('devFormName')}
                   <input
                     name="name"
-                    className="h-10 rounded-md border border-line px-3 text-sm outline-none focus:border-accent"
+                    required
+                    maxLength={30}
+                    className="h-10 rounded-md border border-line px-3 text-sm outline-none transition-all duration-200 focus:border-accent focus:ring-1 focus:ring-accent/35 bg-white text-ink"
                     placeholder="CS 1 / Marketing 1"
                   />
                 </label>
@@ -207,7 +210,11 @@ export default function DevicesPage() {
             </div>
             <div className="divide-y divide-line">
               {isLoading && (
-                <div className="px-5 py-6 text-sm text-ink/60">{lang === 'id' ? 'Memuat device...' : 'Loading devices...'}</div>
+                <div className="divide-y divide-line">
+                  <DeviceListItemSkeleton />
+                  <DeviceListItemSkeleton />
+                  <DeviceListItemSkeleton />
+                </div>
               )}
               {!isLoading && devices.length === 0 && (
                 <div className="px-5 py-6 text-sm text-ink/60">{lang === 'id' ? 'Belum ada device.' : 'No devices registered.'}</div>

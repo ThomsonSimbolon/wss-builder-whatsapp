@@ -5,6 +5,7 @@ import { FormEvent, useMemo, useState } from 'react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { RoleGate } from '@/components/common/RoleGate';
+import { TeamCardSkeleton } from '@/components/common/Skeleton';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useAppSelector } from '@/store/hooks';
 import {
@@ -217,7 +218,14 @@ export default function TeamsPage() {
               </div>
 
               <div className="p-5">
-                {loadingTeams ? <div className="text-sm text-ink/60 py-4">{lang === 'id' ? 'Memuat data tim...' : 'Loading teams data...'}</div> : null}
+                {loadingTeams ? (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <TeamCardSkeleton />
+                    <TeamCardSkeleton />
+                    <TeamCardSkeleton />
+                    <TeamCardSkeleton />
+                  </div>
+                ) : null}
                 {!loadingTeams && teams.length === 0 ? (
                   <div className="text-sm text-ink/60 py-8 text-center">
                     {lang === 'id' ? 'Belum ada tim yang terdaftar.' : 'No registered teams found.'}

@@ -88,3 +88,8 @@ func (s *Service) Update(id uint, input UpdateCustomerInput) (*Customer, error) 
 }
 
 var ErrNotFound = errors.New("customer not found")
+
+// GetTimeline returns a unified chronological timeline of all events for a customer.
+func (s *Service) GetTimeline(customerID uint) ([]TimelineEvent, error) {
+	return s.repo.GetTimelineEvents(customerID)
+}

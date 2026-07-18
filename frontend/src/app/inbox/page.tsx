@@ -28,6 +28,8 @@ import {
 } from '@/store/api/inboxApi';
 import { useGetQuickRepliesQuery } from '@/store/api/quickReplyApi';
 import { useGetUsersQuery } from '@/store/api/userApi';
+import { useGetDevicesQuery } from '@/store/api/deviceApi';
+import { InboxSidebarItemSkeleton, ChatMessageListSkeleton } from '@/components/common/Skeleton';
 
 export default function InboxPage() {
   const currentUser = useAppSelector((state) => state.auth.user);
@@ -35,8 +37,19 @@ export default function InboxPage() {
   const { lang, t: trans } = useTranslation();
 
   // API Queries & Mutations
-  const { data: conversationsData, isLoading: loadingConversations } = useGetConversationsQuery();
+  const [statusFilter, setStatusFilter] = useState<'open' | 'resolved'>('open');
+  const [assigneeFilter, setAssigneeFilter] = useState<string>('');
+  const [deviceFilter, setDeviceFilter] = useState<string>('');
+  const [search, setSearch] = useState('');
+
+  const { data: conversationsData, isLoading: loadingConversations } = useGetConversationsQuery({
+    status: statusFilter,
+    assigned_to: assigneeFilter ? Number(assigneeFilter) : undefined,
+    device_id: deviceFilter ? Number(deviceFilter) : undefined,
+    search: search.trim() || undefined,
+  });
   const { data: usersData } = useGetUsersQuery(undefined, { skip: !isAdmin });
+  const { data: devicesData } = useGetDevicesQuery();
   const { data: quickRepliesData } = useGetQuickRepliesQuery();
 
   const [sendMessage, { isLoading: sending }] = useSendMessageMutation();
@@ -45,14 +58,14 @@ export default function InboxPage() {
 
   // Component States
   const [selectedConvId, setSelectedConvId] = useState<number | null>(null);
-  const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'open' | 'resolved'>('open');
   const [replyText, setReplyText] = useState('');
+  const [isInternalNote, setIsInternalNote] = useState(false);
   const [showQuickReplyPopup, setShowQuickReplyPopup] = useState(false);
   const [quickReplyFilter, setQuickReplyFilter] = useState('');
 
   const conversations = conversationsData?.data ?? [];
   const operators = usersData?.data ?? [];
+  const devices = devicesData?.data ?? [];
   const quickReplies = quickRepliesData?.data ?? [];
 
   // Query Messages for Selected Conversation
@@ -65,17 +78,13 @@ export default function InboxPage() {
     return conversations.find((c) => c.id === selectedConvId);
   }, [conversations, selectedConvId]);
 
-  // Filter Conversations based on status and search query
+  // Filter Conversations based on local state (selectedConvId, etc.)
+  // Status and search filtering is done via API query params
   const filteredConversations = useMemo(() => {
-    return conversations
-      .filter((c) => c.status === statusFilter)
-      .filter(
-        (c) =>
-          c.customer_name.toLowerCase().includes(search.toLowerCase()) ||
-          c.phone_number.includes(search)
-      )
-      .sort((a, b) => new Date(b.last_message_at).getTime() - new Date(a.last_message_at).getTime());
-  }, [conversations, statusFilter, search]);
+    return [...conversations].sort(
+      (a, b) => new Date(b.last_message_at).getTime() - new Date(a.last_message_at).getTime()
+    );
+  }, [conversations]);
 
   // Filter Quick Replies based on search term in composer
   const filteredQuickReplies = useMemo(() => {
@@ -91,8 +100,13 @@ export default function InboxPage() {
     if (!selectedConvId || !replyText.trim() || sending) return;
 
     try {
-      await sendMessage({ conversationId: selectedConvId, body: replyText.trim() }).unwrap();
+      await sendMessage({
+        conversationId: selectedConvId,
+        body: replyText.trim(),
+        is_internal_note: isInternalNote,
+      }).unwrap();
       setReplyText('');
+      setIsInternalNote(false);
       setShowQuickReplyPopup(false);
     } catch (err) {
       alert(lang === 'id' ? 'Gagal mengirim pesan.' : 'Failed to send message.');
@@ -166,6 +180,55 @@ export default function InboxPage() {
                 onChange={(e) => setSearch(e.target.value)}
                 className="h-9 w-full rounded-md border border-line px-3 text-xs outline-none focus:border-accent"
               />
+
+              {/* Filter Bar */}
+              <div className="flex flex-wrap gap-2">
+                {/* Status Filter */}
+                <select
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value as 'open' | 'resolved')}
+                  className="h-8 rounded-md border border-line bg-white px-2 text-xs"
+                >
+                  <option value="open">{lang === 'id' ? 'Aktif' : 'Active'}</option>
+                  <option value="resolved">{lang === 'id' ? 'Selesai' : 'Resolved'}</option>
+                </select>
+
+                {/* Assignee Filter */}
+                <select
+                  value={assigneeFilter}
+                  onChange={(e) => setAssigneeFilter(e.target.value)}
+                  className="h-8 rounded-md border border-line bg-white px-2 text-xs"
+                >
+                  <option value="">{lang === 'id' ? 'Semua Agen' : 'All Agents'}</option>
+                  {(operators).filter(u => u.role === 'cs').map(u => (
+                    <option key={u.id} value={u.id}>{u.name}</option>
+                  ))}
+                </select>
+
+                {/* Device Filter */}
+                <select
+                  value={deviceFilter}
+                  onChange={(e) => setDeviceFilter(e.target.value)}
+                  className="h-8 rounded-md border border-line bg-white px-2 text-xs"
+                >
+                  <option value="">{lang === 'id' ? 'Semua Device' : 'All Devices'}</option>
+                  {(devices).map(d => (
+                    <option key={d.ID} value={d.ID}>{d.name}</option>
+                  ))}
+                </select>
+
+                {/* Reset Button */}
+                {(assigneeFilter || deviceFilter) && (
+                  <button
+                    type="button"
+                    onClick={() => { setAssigneeFilter(''); setDeviceFilter(''); }}
+                    className="h-8 rounded-md border border-red-200 px-2 text-xs text-red-600 hover:bg-red-50"
+                  >
+                    Reset
+                  </button>
+                )}
+              </div>
+
               <div className="flex gap-1 rounded-md bg-surface p-1">
                 <button
                   type="button"
@@ -197,17 +260,21 @@ export default function InboxPage() {
             {/* List */}
             <div className="flex-1 overflow-y-auto divide-y divide-line">
               {loadingConversations ? (
-                <div className="p-4 text-xs text-ink/60">{lang === 'id' ? 'Memuat percakapan...' : 'Loading conversations...'}</div>
+                <div className="flex flex-col">
+                  <InboxSidebarItemSkeleton />
+                  <InboxSidebarItemSkeleton />
+                  <InboxSidebarItemSkeleton />
+                </div>
               ) : null}
               {!loadingConversations && filteredConversations.length === 0 ? (
                 <div className="p-8 text-center text-xs text-ink/50">{lang === 'id' ? 'Tidak ada percakapan.' : 'No conversations.'}</div>
               ) : null}
 
-              {filteredConversations.map((conv) => {
+              {filteredConversations.map((conv, index) => {
                 const isSelected = conv.id === selectedConvId;
                 return (
                   <div
-                    key={conv.id}
+                    key={`${conv.id}-${index}`}
                     onClick={() => setSelectedConvId(conv.id)}
                     className={`flex cursor-pointer flex-col gap-1.5 p-4 transition-all hover:bg-surface/60 ${
                       isSelected ? 'bg-accent/5 border-l-4 border-accent pl-3' : 'bg-white'
@@ -312,20 +379,23 @@ export default function InboxPage() {
                 {/* Messages Bubbles */}
                 <div className="flex-1 overflow-y-auto bg-surface/10 p-5 flex flex-col gap-4">
                   {loadingMessages ? (
-                    <div className="text-center text-xs text-ink/50 py-4">{lang === 'id' ? 'Memuat pesan...' : 'Loading messages...'}</div>
+                    <ChatMessageListSkeleton />
                   ) : null}
 
                   {messages.map((msg) => {
                     const isInbound = msg.direction === 'inbound';
+                    const isNote = msg.is_internal_note;
                     return (
                       <div
                         key={msg.id}
-                        className={`flex flex-col max-w-[70%] ${isInbound ? 'self-start' : 'self-end'}`}
+                        className={`flex flex-col max-w-[70%] ${isNote ? 'self-end' : isInbound ? 'self-start' : 'self-end'}`}
                       >
                         {/* Bubble */}
                         <div
                           className={`rounded-lg p-3 text-sm shadow-xs ${
-                            isInbound
+                            isNote
+                              ? 'bg-amber-100 text-amber-900 border border-amber-200 rounded-tr-none'
+                              : isInbound
                               ? 'bg-white text-ink border border-line rounded-tl-none'
                               : 'bg-accent text-white rounded-tr-none'
                           }`}
@@ -334,10 +404,14 @@ export default function InboxPage() {
 
                           <div
                             className={`mt-1 flex items-center justify-between gap-3 text-[10px] ${
-                              isInbound ? 'text-ink/40' : 'text-white/70'
+                              isNote ? 'text-amber-800/80' : isInbound ? 'text-ink/40' : 'text-white/70'
                             }`}
                           >
-                            <span>{msg.sender_name || (isInbound ? (lang === 'id' ? 'Pelanggan' : 'Customer') : (lang === 'id' ? 'Sistem' : 'System'))}</span>
+                            <span>
+                              {isNote
+                                ? `${msg.sender_name || (lang === 'id' ? 'Agen' : 'Agent')} [${lang === 'id' ? 'Catatan' : 'Note'}]`
+                                : msg.sender_name || (isInbound ? (lang === 'id' ? 'Pelanggan' : 'Customer') : (lang === 'id' ? 'Sistem' : 'System'))}
+                            </span>
                             <span>{formatTime(msg.created_at)}</span>
                           </div>
                         </div>
@@ -376,19 +450,49 @@ export default function InboxPage() {
                       </div>
                     ) : null}
 
+
+
                     <form onSubmit={handleSendMessage} className="flex gap-2 items-end">
-                      <textarea
-                        rows={2}
-                        value={replyText}
-                        onChange={(e) => handleComposerChange(e.target.value)}
-                        onKeyDown={handleKeyPress}
-                        placeholder={lang === 'id' ? 'Tulis balasan Anda... (Ketik / untuk memuat balasan cepat)' : 'Type your reply... (Type / to load quick replies)'}
-                        className="flex-1 rounded-md border border-line p-2 text-sm outline-none focus:border-accent resize-none max-h-24 leading-relaxed"
-                      />
+                      <div className="flex-1 flex flex-col gap-1.5">
+                        {/* Internal Note Toggle */}
+                        <div className="flex items-center gap-2 px-1">
+                          <label className="flex items-center gap-1.5 cursor-pointer text-[11px] font-semibold select-none">
+                            <input
+                              type="checkbox"
+                              checked={isInternalNote}
+                              onChange={(e) => setIsInternalNote(e.target.checked)}
+                              className="rounded border-line text-amber-600 focus:ring-amber-500 h-3.5 w-3.5 animate-none"
+                            />
+                            <span className={isInternalNote ? 'text-amber-700' : 'text-ink/60'}>
+                              {lang === 'id' ? 'Catatan Internal (Hanya Agen)' : 'Internal Note (CS Only)'}
+                            </span>
+                          </label>
+                        </div>
+                        <textarea
+                          rows={2}
+                          value={replyText}
+                          onChange={(e) => handleComposerChange(e.target.value)}
+                          onKeyDown={handleKeyPress}
+                          placeholder={
+                            isInternalNote
+                              ? (lang === 'id' ? 'Tulis catatan internal yang tidak akan dikirim ke WhatsApp...' : 'Write an internal note that will not be sent to WhatsApp...')
+                              : (lang === 'id' ? 'Tulis balasan Anda... (Ketik / untuk memuat balasan cepat)' : 'Type your reply... (Type / to load quick replies)')
+                          }
+                          className={`w-full rounded-md border p-2 text-sm outline-none resize-none max-h-24 leading-relaxed transition-all duration-200 ${
+                            isInternalNote
+                              ? 'border-amber-300 bg-amber-50/20 focus:border-amber-500 focus:ring-1 focus:ring-amber-500'
+                              : 'border-line focus:border-accent focus:ring-1 focus:ring-accent'
+                          }`}
+                        />
+                      </div>
                       <button
                         type="submit"
                         disabled={sending || !replyText.trim()}
-                        className="h-10 w-10 shrink-0 flex items-center justify-center rounded-md bg-accent text-white shadow-sm hover:bg-accent/90 disabled:opacity-60"
+                        className={`h-10 w-10 shrink-0 flex items-center justify-center rounded-md text-white shadow-sm disabled:opacity-60 transition-colors duration-200 ${
+                          isInternalNote
+                            ? 'bg-amber-600 hover:bg-amber-700'
+                            : 'bg-accent hover:bg-accent/90'
+                        }`}
                       >
                         <Send size={16} />
                       </button>

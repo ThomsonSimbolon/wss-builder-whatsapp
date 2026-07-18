@@ -6,6 +6,7 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { RoleGate } from '@/components/common/RoleGate';
 import { Pagination } from '@/components/common/Pagination';
+import { SessionTableRowSkeleton } from '@/components/common/Skeleton';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useGetSessionsQuery, useRevokeSessionMutation } from '@/store/api/sessionApi';
 
@@ -45,8 +46,23 @@ export default function SessionsPage() {
           />
 
           {isLoading ? (
-            <div className="rounded-md border border-line bg-white py-8 text-center text-sm text-ink/65">
-              {lang === 'id' ? 'Memuat sesi aktif...' : 'Loading active sessions...'}
+            <div className="rounded-md border border-line bg-white shadow-sm overflow-hidden">
+              <table className="w-full text-left text-sm text-ink">
+                <thead>
+                  <tr className="border-b border-line bg-surface text-xs font-semibold uppercase tracking-wider text-ink/60">
+                    <th className="px-5 py-3 w-12 text-center">{trans('colNo')}</th>
+                    <th className="px-5 py-3">{trans('colName')}</th>
+                    <th className="px-5 py-3">{trans('colEmail')}</th>
+                    <th className="px-5 py-3">{trans('colRole')}</th>
+                    <th className="px-5 py-3">{lang === 'id' ? 'Waktu Masuk' : 'Login Time'}</th>
+                    <th className="px-5 py-3">{trans('colExpiry')}</th>
+                    <th className="px-5 py-3 text-right">{trans('colAction')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <SessionTableRowSkeleton rows={4} />
+                </tbody>
+              </table>
             </div>
           ) : (
             <div className="rounded-md border border-line bg-white shadow-sm overflow-hidden flex flex-col justify-between">

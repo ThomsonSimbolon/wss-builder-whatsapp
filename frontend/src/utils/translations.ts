@@ -45,7 +45,7 @@ export const translations = {
     loginSubtitle: "Platform Layanan Operasional WhatsApp Enterprise terintegrasi",
     loginEmail: "Alamat Email",
     loginPassword: "Kata Sandi",
-    loginBtn: "Masuk Konsol",
+    loginBtn: "Masuk",
     loginForgot: "Lupa Password?",
     loginError: "Email atau password salah.",
 
@@ -219,7 +219,7 @@ export const translations = {
     loginSubtitle: "Integrated WhatsApp Enterprise Operational Platform",
     loginEmail: "Email Address",
     loginPassword: "Password",
-    loginBtn: "Sign In Console",
+    loginBtn: "Sign In",
     loginForgot: "Forgot Password?",
     loginError: "Invalid email or password.",
 

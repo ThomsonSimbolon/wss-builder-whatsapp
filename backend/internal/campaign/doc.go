@@ -1,9 +1,18 @@
 package campaign
 
-// Phase 3 placeholder — Campaign Management module.
-// This package will implement:
-//   - Campaign CRUD (Draft, Approval, Schedule, Run, Pause, Resume, Cancel, Duplicate, Archive)
-//   - Campaign targeting (Contact Groups, Segments)
-//   - Blast Engine integration (Queue, Retry, Rate Limit, Anti-Ban, Progress)
+// Campaign Management module — FULLY IMPLEMENTED (Phase 1 MVP).
 //
-// Do NOT implement until Phase 3 is explicitly started.
+// Implemented features:
+//   - Campaign CRUD (Draft, Schedule, Run, Pause, Resume, Cancel)
+//   - Campaign targeting via recipient list (CSV/manual)
+//   - Blast Engine: queued sending via Asynq worker
+//   - Retry logic for failed messages
+//   - Progress tracking (sent/failed counters)
+//   - Template integration for message content
+//
+// Planned Phase 3:
+//   - Campaign Approval workflow (HRD must approve before run)
+//   - Contact Groups and Segments targeting
+//   - Anti-Ban rate limiting (per-device throttling)
+//   - Simulation/dry-run mode
+//   - Duplicate and Archive campaigns

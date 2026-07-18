@@ -23,13 +23,14 @@ func NewHandler(svc *Service) *Handler {
 // ─── Request DTOs ─────────────────────────────────────────────────────────────
 
 type assignRequest struct {
-	AssignedTo uint `json:"assigned_to" binding:"required"`
+	AssignedTo *uint `json:"assigned_to"`
 }
 
 type sendMessageRequest struct {
-	Type     string `json:"type"  binding:"required,oneof=text image document audio"`
-	Body     string `json:"body"  binding:"required_if=Type text"`
-	MediaURL string `json:"media_url" binding:"required_if=Type image,required_if=Type document,required_if=Type audio"`
+	Type           string `json:"type"  binding:"required,oneof=text image document audio"`
+	Body           string `json:"body"  binding:"required_if=Type text"`
+	MediaURL       string `json:"media_url" binding:"required_if=Type image,required_if=Type document,required_if=Type audio"`
+	IsInternalNote bool   `json:"is_internal_note"`
 }
 
 // ─── Handlers ─────────────────────────────────────────────────────────────────
@@ -183,7 +184,12 @@ func (h *Handler) Assign(c *gin.Context) {
 		return
 	}
 
-	conv, err := h.svc.Assign(id, req.AssignedTo)
+	var assignedTo uint
+	if req.AssignedTo != nil {
+		assignedTo = *req.AssignedTo
+	}
+
+	conv, err := h.svc.Assign(id, assignedTo)
 	if err != nil {
 		if errors.Is(err, ErrConversationNotFound) {
 			response.NotFound(c, "Conversation")
@@ -254,6 +260,7 @@ func (h *Handler) SendMessage(c *gin.Context) {
 		Type:           req.Type,
 		Body:           req.Body,
 		MediaURL:       req.MediaURL,
+		IsInternalNote: req.IsInternalNote,
 	})
 	if err != nil {
 		if errors.Is(err, ErrConversationNotFound) {
