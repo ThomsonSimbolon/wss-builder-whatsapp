@@ -1,6 +1,6 @@
 'use client';
 
-import { Eye, FileSpreadsheet, Plus, Star, Search, ShieldAlert, Upload, Users, Send, X } from 'lucide-react';
+import { Eye, FileSpreadsheet, Plus, Star, Search, ShieldAlert, Upload, Users, Send, X, Download } from 'lucide-react';
 import { FormEvent, useMemo, useState } from 'react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { DashboardShell } from '@/components/layout/DashboardShell';
@@ -63,6 +63,7 @@ export default function ContactsPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<PreviewResult | null>(null);
+  const [exportingContacts, setExportingContacts] = useState(false);
   
   // Modal states
   const [showSendModal, setShowSendModal] = useState(false);
@@ -232,6 +233,42 @@ export default function ContactsPage() {
     }
   }
 
+  async function handleExportContacts() {
+    setError(null);
+    setExportingContacts(true);
+
+    try {
+      const apiBase = process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8080/api/v1';
+      const token = localStorage.getItem('accessToken');
+
+      const response = await fetch(`${apiBase}/contacts/export`, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error('Export failed');
+      }
+
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `contacts_export_${new Date().toISOString().split('T')[0]}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+
+      setNotice(lang === 'id' ? 'Kontak berhasil di-export.' : 'Contacts exported successfully.');
+    } catch (err) {
+      setError(getErrorMessage(err, lang === 'id' ? 'Gagal export kontak.' : 'Failed to export contacts.'));
+    } finally {
+      setExportingContacts(false);
+    }
+  }
+
   return (
     <DashboardShell>
       <RoleGate allowedRoles={['admin', 'cs', 'marketing', 'hrd']}>
@@ -241,8 +278,19 @@ export default function ContactsPage() {
           title={trans('contTitle')}
           description={trans('contDesc')}
           actions={
-            <div className="flex items-center gap-2 rounded-md border border-line bg-white px-3 py-2 text-sm text-ink/70">
-              <Users size={16} /> {contactsData?.meta?.total ?? contacts.length} {lang === 'id' ? 'kontak' : 'contacts'}
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleExportContacts}
+                disabled={exportingContacts || loadingContacts}
+                className="flex h-10 items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-4 text-sm font-medium text-emerald-700 hover:bg-emerald-100 disabled:opacity-50 transition-colors"
+              >
+                <Download size={16} />
+                {exportingContacts ? (lang === 'id' ? 'Meng-export...' : 'Exporting...') : (lang === 'id' ? 'Export CSV' : 'Export CSV')}
+              </button>
+              <div className="flex items-center gap-2 rounded-md border border-line bg-white px-3 py-2 text-sm text-ink/70">
+                <Users size={16} /> {contactsData?.meta?.total ?? contacts.length} {lang === 'id' ? 'kontak' : 'contacts'}
+              </div>
             </div>
           }
         />
@@ -251,7 +299,7 @@ export default function ContactsPage() {
         {error ? <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div> : null}
         {contactsError ? <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{lang === 'id' ? 'Kontak gagal dimuat. Pastikan API backend aktif dan token login valid.' : 'Failed to load contacts. Ensure the backend API is active and token is valid.'}</div> : null}
 
-        <section className="grid gap-4 xl:grid-cols-[1fr_420px]">
+        <section className="grid gap-4 lg:grid-cols-[1fr_420px]">
           <div className="rounded-md border border-line bg-white shadow-sm flex flex-col h-full justify-between">
             <div>
               <div className="flex flex-col gap-3 border-b border-line px-5 py-4 md:flex-row md:items-center md:justify-between">
@@ -259,16 +307,16 @@ export default function ContactsPage() {
                   <h2 className="text-base font-semibold text-ink">{lang === 'id' ? 'Daftar Kontak' : 'Contact List'}</h2>
                   <p className="mt-1 text-sm text-ink/60">{lang === 'id' ? 'Cari berdasarkan nama atau nomor WhatsApp.' : 'Search by name or WhatsApp number.'}</p>
                 </div>
-                <label className="flex h-10 min-w-64 items-center gap-2 rounded-md border border-line px-3 text-sm text-ink/70 focus-within:border-accent">
+                <label className="flex h-10 w-full min-w-0 items-center gap-2 rounded-md border border-line px-3 text-sm text-ink/70 focus-within:border-accent sm:min-w-64 sm:w-auto">
                   <Search size={16} />
-                  <input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} className="w-full border-0 bg-transparent outline-none" placeholder={lang === 'id' ? 'Cari kontak' : 'Search contacts'} />
+                  <input value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} className="w-full min-w-0 border-0 bg-transparent outline-none" placeholder={lang === 'id' ? 'Cari kontak' : 'Search contacts'} />
                 </label>
               </div>
               <div className="divide-y divide-line">
               {loadingContacts ? <div className="px-5 py-6 text-sm text-ink/60">{lang === 'id' ? 'Memuat kontak...' : 'Loading contacts...'}</div> : null}
               {!loadingContacts && contacts.length === 0 ? <div className="px-5 py-8 text-sm text-ink/60">{lang === 'id' ? 'Belum ada kontak yang cocok.' : 'No matching contacts found.'}</div> : null}
               {contacts.map((contact, index) => (
-                <div key={contact.id} className="grid gap-3 px-5 py-4 md:grid-cols-[1fr_auto] md:items-center">
+                <div key={contact.id} className="grid gap-3 px-5 py-4 lg:grid-cols-[1fr_auto] lg:items-center">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="font-medium text-ink flex items-center gap-2">
@@ -430,7 +478,7 @@ export default function ContactsPage() {
           )}
         </section>
 
-        <section className="grid gap-4 xl:grid-cols-[420px_1fr]">
+        <section className="grid gap-4 lg:grid-cols-[420px_1fr]">
           {isWriteAllowed ? (
             <div className="rounded-md border border-line bg-white p-5 shadow-sm">
               <h2 className="text-base font-semibold text-ink">{lang === 'id' ? 'Buat Segment' : 'Create Segment'}</h2>
@@ -486,7 +534,7 @@ export default function ContactsPage() {
               {loadingSegments ? <div className="px-5 py-6 text-sm text-ink/60">{lang === 'id' ? 'Memuat segment...' : 'Loading segments...'}</div> : null}
               {!loadingSegments && segments.length === 0 ? <div className="px-5 py-8 text-sm text-ink/60">{lang === 'id' ? 'Belum ada segment.' : 'No segments created yet.'}</div> : null}
               {segments.map((segment) => (
-                <div key={segment.id} className="grid gap-3 px-5 py-4 md:grid-cols-[1fr_auto] md:items-center">
+                <div key={segment.id} className="grid gap-3 px-5 py-4 lg:grid-cols-[1fr_auto] lg:items-center">
                   <div>
                     <p className="font-medium text-ink">{segment.name}</p>
                     <p className="mt-1 break-words text-sm text-ink/60">{JSON.stringify(segment.filters)}</p>

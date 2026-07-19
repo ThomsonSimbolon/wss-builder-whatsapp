@@ -78,13 +78,13 @@ function QRModal({
           </button>
         </div>
 
-        <div className="mt-5 flex min-h-72 flex-col items-center justify-center rounded-lg border border-line bg-surface p-5">
+        <div className="mt-5 flex min-h-64 sm:min-h-72 flex-col items-center justify-center rounded-lg border border-line bg-surface p-4 sm:p-5">
           {qrStatus?.status === 'pending' && qrStatus.qr_code ? (
             <>
-              <QRCodeSVG value={qrStatus.qr_code} size={240} />
-              <p className="mt-3 text-xs text-ink/50 text-center">
-                {lang === 'id' 
-                  ? 'Scan dengan WhatsApp → Perangkat Tertaut → Tautkan Perangkat' 
+              <QRCodeSVG value={qrStatus.qr_code} size={180} className="sm:size-60" />
+              <p className="mt-3 text-xs sm:text-sm text-ink/50 text-center">
+                {lang === 'id'
+                  ? 'Scan dengan WhatsApp → Perangkat Tertaut → Tautkan Perangkat'
                   : 'Scan with WhatsApp → Linked Devices → Link a Device'}
               </p>
             </>
@@ -222,7 +222,7 @@ export default function DevicesPage() {
               {devices.map((device, index) => (
                 <div
                   key={device.ID ?? index}
-                  className="grid gap-4 px-5 py-4 lg:grid-cols-[1fr_auto] lg:items-center"
+                  className="flex flex-col gap-3 px-4 py-4 sm:grid sm:gap-4 sm:px-5 sm:py-4 lg:grid lg:grid-cols-[1fr_auto] lg:items-center"
                 >
                   <div className="flex items-start gap-3">
                     <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-accent/10 text-accent">
@@ -250,23 +250,23 @@ export default function DevicesPage() {
                       <button
                         type="button"
                         onClick={() => handleOpenQr(device.ID)}
-                        className="flex h-9 items-center gap-2 rounded-md border border-line px-3 text-sm text-ink/70 hover:bg-surface"
+                        className="flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-md border border-line px-3 text-sm text-ink/70 hover:bg-surface sm:h-9 sm:gap-2 sm:px-3"
                       >
-                        <QrCode size={16} /> QR
+                        <QrCode size={16} /> <span className="hidden sm:inline">QR</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => handleOpenQr(device.ID)}
-                        className="flex h-9 items-center gap-2 rounded-md border border-line px-3 text-sm text-ink/70 hover:bg-surface"
+                        className="flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-md border border-line px-3 text-sm text-ink/70 hover:bg-surface sm:h-9 sm:gap-2 sm:px-3"
                       >
-                        <RefreshCw size={16} /> {lang === 'id' ? 'Reload' : 'Reload'}
+                        <RefreshCw size={16} /> <span className="hidden sm:inline">{lang === 'id' ? 'Reload' : 'Reload'}</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => logoutDevice(device.ID)}
-                        className="flex h-9 items-center gap-2 rounded-md border border-red-200 px-3 text-sm text-red-700 hover:bg-red-50"
+                        className="flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-md border border-red-200 px-3 text-sm text-red-700 hover:bg-red-50 sm:h-9 sm:gap-2 sm:px-3"
                       >
-                        <LogOut size={16} /> Logout
+                        <LogOut size={16} /> <span className="hidden sm:inline">Logout</span>
                       </button>
                     </div>
                   ) : (

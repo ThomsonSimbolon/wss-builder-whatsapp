@@ -197,5 +197,5 @@ func (s *Service) UpdateOwnProfile(id uint, name string) (*User, error) {
 // ─── Sentinel errors ──────────────────────────────────────────────────────────
 
 var ErrNotFound    = errors.New("user not found")
-var ErrInvalidRole = errors.New("invalid role: must be 'admin' or 'cs'")
+var ErrInvalidRole = errors.New("invalid role: must be 'admin', 'cs', 'marketing', or 'hrd'")
 var ErrSelfDelete  = errors.New("admin cannot delete their own account")

@@ -263,7 +263,7 @@ export default function CampaignsPage() {
             </div>
           )}
 
-          <div className="grid gap-6 lg:grid-cols-3">
+          <div className="grid gap-4 sm:gap-6 grid-cols-1 lg:grid-cols-3">
             {/* Left: Campaign List */}
             <div className="lg:col-span-2 flex flex-col gap-4">
               <section className="rounded-lg border border-line bg-white shadow-sm">
@@ -274,7 +274,7 @@ export default function CampaignsPage() {
                   </button>
                 </div>
 
-                <div className="divide-y divide-line max-h-[600px] overflow-y-auto">
+                <div className="divide-y divide-line max-h-[600px] overflow-y-auto w-full">
                   {loadingCampaigns && (
                     <div className="divide-y divide-line">
                       <CampaignListItemSkeleton />
@@ -343,8 +343,8 @@ export default function CampaignsPage() {
                         </div>
 
                         {/* Detail counts */}
-                        <div className="flex justify-between items-center text-xs text-ink/50 pt-1 border-t border-dashed border-line">
-                          <div className="flex gap-4">
+                        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 text-xs text-ink/50 pt-1 border-t border-dashed border-line">
+                          <div className="flex flex-wrap gap-x-3 gap-y-1">
                             <span>Succeed: <b className="text-green-700 font-semibold">{camp.sent}</b></span>
                             <span>Failed: <b className="text-red-700 font-semibold">{camp.failed}</b></span>
                             <span>Delay: <b>{camp.delayMin}-{camp.delayMax}s</b></span>
@@ -466,8 +466,8 @@ export default function CampaignsPage() {
 
         {/* Modal: Create Campaign Wizard */}
         {showCreateModal && (
-          <div className="fixed inset-0 z-30 flex items-center justify-center bg-ink/35 px-4">
-            <section className="w-full max-w-lg rounded-lg bg-white p-6 shadow-xl border border-line flex flex-col max-h-[90vh]">
+          <div className="fixed inset-0 z-30 flex items-center justify-center bg-ink/35 px-4 py-4">
+            <section className="w-full max-w-lg sm:max-w-xl md:max-w-2xl rounded-lg bg-white p-4 sm:p-6 shadow-xl border border-line flex flex-col max-h-[90vh] overflow-hidden">
               {/* Header */}
               <div className="flex items-start justify-between border-b border-line pb-3">
                 <div>
@@ -484,20 +484,20 @@ export default function CampaignsPage() {
               </div>
 
               {/* Progress Steps Indicators */}
-              <div className="flex items-center justify-between gap-2 mt-4 px-2">
+              <div className="flex items-center justify-between gap-1 sm:gap-2 mt-4 px-1 overflow-x-auto pb-1 scrollbar-hide">
                 {[1, 2, 3].map((s) => (
-                  <div key={s} className="flex-1 flex items-center gap-2">
+                  <div key={s} className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                     <div
-                      className={`h-6 w-6 rounded-full flex items-center justify-center text-xs font-semibold ${
+                      className={`h-5 w-5 sm:h-6 sm:w-6 rounded-full flex items-center justify-center text-[10px] sm:text-xs font-semibold ${
                         step >= s ? 'bg-accent text-white' : 'bg-surface text-ink/40 border border-line'
                       }`}
                     >
                       {s}
                     </div>
-                    <span className={`text-xs ${step >= s ? 'text-ink font-medium' : 'text-ink/40'}`}>
+                    <span className={`text-[10px] sm:text-xs whitespace-nowrap ${step >= s ? 'text-ink font-medium' : 'text-ink/40'}`}>
                       {s === 1 ? 'Detail' : s === 2 ? 'Konten' : 'Penerima'}
                     </span>
-                    {s < 3 && <div className={`flex-1 h-0.5 ${step > s ? 'bg-accent' : 'bg-line'}`} />}
+                    {s < 3 && <div className={`w-4 sm:w-8 h-0.5 shrink-0 ${step > s ? 'bg-accent' : 'bg-line'}`} />}
                   </div>
                 ))}
               </div>
@@ -511,7 +511,7 @@ export default function CampaignsPage() {
               )}
 
               {/* Step Contents */}
-              <div className="flex-1 overflow-y-auto py-4 mt-2 flex flex-col gap-4 pr-1">
+              <div className="flex-1 overflow-y-auto py-4 mt-2 flex flex-col gap-3 sm:gap-4 pr-1 -mx-1 px-1">
                 {step === 1 && (
                   <>
                     <label className="flex flex-col gap-1.5 text-sm font-medium text-ink">
@@ -548,7 +548,7 @@ export default function CampaignsPage() {
                       )}
                     </label>
 
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-2 gap-3 sm:gap-4">
                       <label className="flex flex-col gap-1.5 text-sm font-medium text-ink">
                         Min Delay (Detik)
                         <input
@@ -657,15 +657,15 @@ export default function CampaignsPage() {
                     </div>
 
                     {parsedRecipients.length > 0 && (
-                      <div className="flex flex-col gap-1.5 border border-line rounded bg-surface/50 p-3 max-h-[150px] overflow-y-auto">
-                        <h4 className="text-xs font-semibold text-ink">
+                      <div className="flex flex-col gap-1.5 border border-line rounded bg-surface/50 p-3 max-h-[150px] overflow-y-auto overflow-x-auto">
+                        <h4 className="text-xs font-semibold text-ink whitespace-nowrap">
                           Daftar Penerima Terbaca ({parsedRecipients.length})
                         </h4>
-                        <div className="divide-y divide-line text-xs">
+                        <div className="divide-y divide-line text-xs min-w-max">
                           {parsedRecipients.map((r, i) => (
-                            <div key={i} className="py-1.5 flex justify-between text-ink/70">
-                              <span>{r.name || 'Tanpa nama'}</span>
-                              <span className="font-semibold">{r.phone}</span>
+                            <div key={i} className="py-1.5 flex justify-between gap-4 sm:gap-8 text-ink/70">
+                              <span className="truncate max-w-[100px] sm:max-w-none">{r.name || 'Tanpa nama'}</span>
+                              <span className="font-semibold shrink-0">{r.phone}</span>
                             </div>
                           ))}
                         </div>
@@ -676,7 +676,7 @@ export default function CampaignsPage() {
               </div>
 
               {/* Footer */}
-              <div className="flex justify-between items-center border-t border-line pt-3 mt-2">
+              <div className="flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-2 sm:gap-0 border-t border-line pt-3 mt-2">
                 <div>
                   {step > 1 && (
                     <button

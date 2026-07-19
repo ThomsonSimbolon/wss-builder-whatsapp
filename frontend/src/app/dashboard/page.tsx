@@ -262,10 +262,10 @@ export default function DashboardPage() {
 
               {/* ─── CASE: HRD (TEAM ACTIVITY OVERVIEW) ────────────────────────── */}
               {user?.role === 'hrd' && (
-                <div className="grid gap-6 xl:grid-cols-3">
-                  
+                <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+
                   {/* Left block - Tables & lists */}
-                  <div className="flex flex-col gap-6 xl:col-span-2">
+                  <div className="flex flex-col gap-6 lg:col-span-2">
                     
                     {/* CS SLA average response time table */}
                     <div className="rounded-md border border-line bg-white shadow-sm">
@@ -287,11 +287,11 @@ export default function DashboardPage() {
                         ) : (
                           (stats.csResponseTimes ?? []).map((cs) => (
                             <div key={cs.csName} className="flex items-center justify-between px-5 py-3.5">
-                              <span className="text-sm font-semibold text-ink">{cs.csName}</span>
-                              <span className={`rounded-full px-3 py-1 text-xs font-bold ${
-                                cs.avgResponseTimeSeconds < 60 
-                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' 
-                                  : cs.avgResponseTimeSeconds < 300 
+                              <span className="text-xs sm:text-sm font-semibold text-ink">{cs.csName}</span>
+                              <span className={`rounded-full px-2 sm:px-3 py-0.5 sm:py-1 text-[10px] sm:text-xs font-bold ${
+                                cs.avgResponseTimeSeconds < 60
+                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                  : cs.avgResponseTimeSeconds < 300
                                     ? 'bg-amber-50 text-amber-700 border border-amber-200'
                                     : 'bg-red-50 text-red-700 border border-red-200'
                               }`}>
@@ -358,7 +358,7 @@ export default function DashboardPage() {
                           {lang === 'id' ? 'Status tautan koneksi perangkat pengirim.' : 'Link connection status of sending devices.'}
                         </p>
                       </div>
-                      <div className="divide-y divide-line">
+                      <div className="overflow-x-auto divide-y divide-line">
                         {(stats.deviceStatuses ?? []).length === 0 ? (
                           <div className="px-5 py-6 text-sm text-ink/45 text-center">
                             {lang === 'id' ? 'Tidak ada device terdaftar.' : 'No registered devices found.'}
@@ -367,11 +367,11 @@ export default function DashboardPage() {
                           (stats.deviceStatuses ?? []).map((dev) => (
                             <div key={dev.deviceName} className="flex items-center justify-between px-5 py-3.5">
                               <div>
-                                <p className="text-sm font-semibold text-ink">{dev.deviceName}</p>
-                                <p className="text-xs text-ink/60">{dev.phone || (lang === 'id' ? 'Tanpa nomor' : 'No phone number')}</p>
+                                <p className="text-xs sm:text-sm font-semibold text-ink">{dev.deviceName}</p>
+                                <p className="text-[10px] sm:text-xs text-ink/60">{dev.phone || (lang === 'id' ? 'Tanpa nomor' : 'No phone number')}</p>
                               </div>
-                              <span className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ${
-                                dev.isConnected 
+                              <span className={`flex items-center gap-1 sm:gap-1.5 rounded-full px-2 sm:px-2.5 py-0.5 sm:py-1 text-[10px] sm:text-xs font-bold ${
+                                dev.isConnected
                                   ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                                   : 'bg-red-50 text-red-700 border border-red-200'
                               }`}>
@@ -424,18 +424,18 @@ export default function DashboardPage() {
                     </div>
 
                     {/* HRD Internal Notes Widget */}
-                    <div className="rounded-md border border-line bg-white shadow-sm flex flex-col">
-                      <div className="border-b border-line px-5 py-4">
-                        <h2 className="text-base font-semibold text-ink">
+                    <div className="rounded-md border border-line bg-white shadow-sm flex flex-col w-full">
+                      <div className="border-b border-line px-3 sm:px-5 py-3 sm:py-4">
+                        <h2 className="text-sm sm:text-base font-semibold text-ink">
                           {trans('hrdNoteTitle')}
                         </h2>
-                        <p className="text-xs text-ink/60 mt-0.5">
+                        <p className="text-[10px] sm:text-xs text-ink/60 mt-0.5">
                           {trans('hrdNoteDesc')}
                         </p>
                       </div>
 
                       {/* Notes list */}
-                      <div className="divide-y divide-line max-h-64 overflow-y-auto bg-slate-50/30 p-4 flex flex-col gap-3">
+                      <div className="divide-y divide-line max-h-64 overflow-y-auto bg-slate-50/30 p-2 sm:p-4 flex flex-col gap-3">
                         {noteNotice ? <div className="rounded-md border border-green-200 bg-green-50 px-3 py-1.5 text-xs text-green-700">{noteNotice}</div> : null}
                         {noteError ? <div className="rounded-md border border-red-200 bg-red-50 px-3 py-1.5 text-xs text-red-700">{noteError}</div> : null}
 
@@ -480,7 +480,7 @@ export default function DashboardPage() {
                       </div>
 
                       {/* Add new note form */}
-                      <form onSubmit={handleCreateNote} className="border-t border-line p-4 flex flex-col gap-3 bg-white">
+                      <form onSubmit={handleCreateNote} className="border-t border-line p-2 sm:p-4 flex flex-col gap-3 bg-white">
                         <div className="flex gap-2">
                           <label className="flex-1 flex items-center gap-1.5 cursor-pointer text-xs text-ink/75 font-semibold">
                             <input 

@@ -288,3 +288,10 @@ input:-webkit-autofill:active {
   scrollbar-width: thin;
   scrollbar-color: rgba(var(--color-ink), 0.15) transparent;
 }
+
+/* ── Responsive Dashboard Content Layout ── */
+@media (min-width: 1024px) {
+  .dashboard-main-content {
+    padding-left: var(--sidebar-width, 256px);
+  }
+}

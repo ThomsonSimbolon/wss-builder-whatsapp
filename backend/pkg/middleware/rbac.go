@@ -44,3 +44,8 @@ func AdminOnly() gin.HandlerFunc {
 func AdminOrCS() gin.HandlerFunc {
 	return RequireRole(RoleAdmin, RoleCS)
 }
+
+// AdminOrHRD is a pre-built middleware that allows both admin and HRD roles.
+func AdminOrHRD() gin.HandlerFunc {
+	return RequireRole(RoleAdmin, RoleHRD)
+}

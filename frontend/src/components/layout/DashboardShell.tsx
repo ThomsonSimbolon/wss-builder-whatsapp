@@ -3,9 +3,9 @@
 import {
   BarChart3, Bell, Briefcase,
   FileText, Key, LayoutDashboard, LogIn, LogOut, MessageCircle, MessageSquare,
-  PanelLeftClose, PanelLeftOpen,
+  PanelLeftClose, PanelLeftOpen, Menu,
   Send, Settings, Smartphone, Ticket, Users,
-  BookOpen, HelpCircle, CheckSquare, X, Check, Shield,
+  BookOpen, HelpCircle, CheckSquare, X, Check, Shield, UsersRound,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -40,6 +40,7 @@ const navItems: NavItem[] = [
   { label: 'Templates', href: '/templates', icon: FileText, allowedRoles: ['marketing'] },
   { label: 'Campaigns', href: '/campaigns', icon: Send, allowedRoles: ['admin', 'marketing'] },
   { label: 'Teams', href: '/teams', icon: Briefcase, allowedRoles: ['admin', 'cs', 'marketing', 'hrd'] },
+  { label: 'Team Activity', href: '/team-activity', icon: UsersRound, allowedRoles: ['admin', 'hrd'] },
   { label: 'Analytics', href: '/analytics', icon: BarChart3, allowedRoles: ['admin', 'hrd'] },
   { label: 'Settings', href: '/settings', icon: Settings, allowedRoles: ['admin'] },
 ];
@@ -235,10 +236,11 @@ const getNavLabel = (label: string, lang: 'id' | 'en') => {
     case 'Customers': return lang === 'id' ? 'Pelanggan' : 'Customers';
     case 'Quick Replies': return lang === 'id' ? 'Balasan Cepat' : 'Quick Replies';
     case 'Tickets': return lang === 'id' ? 'Tiket' : 'Tickets';
-    case 'Contacts': return lang === 'id' ? 'Kontak Pemasaran' : 'Contacts';
+    case 'Contacts': return lang === 'id' ? 'Kontak' : 'Contacts';
     case 'Templates': return lang === 'id' ? 'Template Pesan' : 'Templates';
     case 'Campaigns': return lang === 'id' ? 'Kampanye Blast' : 'Campaigns';
     case 'Teams': return lang === 'id' ? 'Daftar Tim' : 'Teams';
+    case 'Team Activity': return lang === 'id' ? 'Aktivitas Tim' : 'Team Activity';
     case 'Analytics': return lang === 'id' ? 'Analitik' : 'Analytics';
     case 'Settings': return lang === 'id' ? 'Pengaturan' : 'Settings';
     default: return label;
@@ -259,6 +261,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const [showNotifDropdown, setShowNotifDropdown] = useState(false);
 
   const [showGuideDrawer, setShowGuideDrawer] = useState(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [guideTab, setGuideTab] = useState<'guide' | 'settings'>('guide');
   const [checkedChecklist, setCheckedChecklist] = useState<Record<string, boolean>>({});
   const [consoleLang, setConsoleLang] = useState<'id' | 'en'>('id');
@@ -475,18 +478,29 @@ export function DashboardShell({ children }: { children: ReactNode }) {
 
       {/* ── Main content ─────────────────────────────────────────────────── */}
       {/* paddingLeft matches sidebar width so content sits beside the fixed sidebar on desktop.
-          On mobile the sidebar is display:none so paddingLeft has no visual effect. */}
+          On mobile the sidebar is hidden (hidden lg:flex) so we only apply padding-left on large screens (lg). */}
       <div
         style={{
-          paddingLeft: mounted ? sidebarPx : 256,  // SSR: always 256 (expanded), client: reactive
+          '--sidebar-width': mounted ? `${sidebarPx}px` : '256px',
           transition: 'padding-left 200ms ease-in-out',
-        }}
-        className="min-h-screen lg:block"
+        } as React.CSSProperties}
+        className="min-h-screen dashboard-main-content lg:block"
       >
         <header className="sticky top-0 z-10 flex h-16 items-center justify-between border-b border-line bg-white px-4 lg:px-8">
-          <div>
-            <p className="text-sm font-medium text-ink">Workspace</p>
-            <p className="text-xs text-ink/55">Development foundation</p>
+          <div className="flex items-center gap-3">
+            {/* Hamburger menu button - visible only on mobile */}
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen(true)}
+              className="flex h-9 w-9 items-center justify-center rounded-md border border-line text-ink/70 hover:bg-surface transition-colors md:hidden"
+              title="Menu"
+            >
+              <Menu size={18} />
+            </button>
+            <div>
+              <p className="text-sm font-medium text-ink">Workspace</p>
+              <p className="text-xs text-ink/55">Development foundation</p>
+            </div>
           </div>
           <div className="flex items-center gap-2">
             <button
@@ -578,6 +592,96 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         </header>
         <main className="w-full px-4 py-6 lg:px-8">{children}</main>
       </div>
+
+      {/* ── Mobile Navigation Drawer ─────────────────────────────────────── */}
+      {mounted && (
+        <>
+          {/* Backdrop */}
+          <div
+            onClick={() => setMobileNavOpen(false)}
+            className={`fixed inset-0 z-50 bg-black/50 transition-opacity duration-300 ${
+              mobileNavOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'
+            }`}
+          />
+
+          {/* Drawer */}
+          <aside
+            className={`fixed inset-y-0 left-0 z-50 w-64 bg-white shadow-2xl transition-transform duration-300 ease-in-out flex flex-col ${
+              mobileNavOpen ? 'translate-x-0' : '-translate-x-full'
+            }`}
+          >
+            {/* Header: Logo + Close button */}
+            <div className="flex items-center justify-between border-b border-line px-4 py-4 shrink-0">
+              <div className="flex items-center gap-3">
+                <img
+                  src="/logo.png"
+                  alt="TECH WSS Logo"
+                  className="h-9 w-9 shrink-0 rounded-lg object-cover bg-accent/5 border border-line"
+                />
+                <div>
+                  <p className="text-sm font-semibold text-ink leading-tight">TECH WSS</p>
+                  <p className="text-[10px] text-ink/55 mt-0.5">Enterprise console</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMobileNavOpen(false)}
+                className="flex h-8 w-8 items-center justify-center rounded-md text-ink/50 hover:bg-surface hover:text-ink transition-colors"
+                title="Tutup menu"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* Navigation items - scrollable */}
+            <nav className="flex-1 overflow-y-auto custom-scrollbar py-4 px-3 flex flex-col gap-1">
+              {filteredNavItems.map((item) => {
+                const isActive = pathname === item.href;
+                return (
+                  <Link
+                    key={item.label}
+                    href={item.href}
+                    onClick={() => setMobileNavOpen(false)}
+                    className={`flex h-10 items-center rounded-md text-sm transition-colors gap-3 px-3 ${
+                      isActive ? 'bg-accent text-white' : 'text-ink/70 hover:bg-surface hover:text-ink'
+                    }`}
+                  >
+                    <item.icon size={18} className="shrink-0" />
+                    <span className="truncate">{getNavLabel(item.label, lang)}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+
+            {/* User profile + Logout at bottom */}
+            {mounted && !isBootstrapping && user && (
+              <div className="border-t border-line px-4 py-4 shrink-0">
+                <div className="flex items-center gap-3 mb-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-white font-semibold text-sm">
+                    {user.name.charAt(0).toUpperCase()}
+                  </div>
+                  <div className="flex-1 overflow-hidden">
+                    <p className="truncate text-sm font-medium text-ink">{user.name}</p>
+                    <span className="inline-block rounded bg-accent/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-accent tracking-wider mt-0.5">
+                      {user.role}
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileNavOpen(false);
+                    handleLogout();
+                  }}
+                  className="flex w-full h-9 items-center justify-center gap-2 rounded-md border border-red-200 text-sm font-medium text-red-700 hover:bg-red-50 transition-colors"
+                >
+                  <LogOut size={16} /> {trans('logout')}
+                </button>
+              </div>
+            )}
+          </aside>
+        </>
+      )}
 
       {/* ── Help & Guide Drawer ────────────────────────────────────────── */}
       {mounted && showGuideDrawer && (

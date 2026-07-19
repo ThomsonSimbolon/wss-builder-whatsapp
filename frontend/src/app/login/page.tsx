@@ -12,7 +12,7 @@ export default function LoginPage() {
       <section className="w-full max-w-md rounded-md border border-line bg-white p-6 shadow-sm">
         <div className="mb-6">
           <div className="flex items-center gap-3 mb-5">
-            <img src="/logo.png" alt="TECH WSS Logo" className="h-10 w-10 rounded-xl object-cover" />
+            <img src="/logo.png" alt="TECH WSS Logo" className="h-12 w-12 rounded-xl object-cover" />
             <div>
               <p className="text-sm font-semibold text-ink leading-tight">TECH WSS</p>
               <p className="text-[10px] text-ink/50">Enterprise console</p>

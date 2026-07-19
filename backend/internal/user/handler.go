@@ -27,13 +27,13 @@ type createUserRequest struct {
 	Name     string `json:"name"     binding:"required,min=2,max=255"`
 	Email    string `json:"email"    binding:"required,email"`
 	Password string `json:"password" binding:"required,min=8"`
-	Role     string `json:"role"     binding:"required,oneof=admin cs"`
+	Role     string `json:"role"     binding:"required,oneof=admin cs marketing hrd"`
 }
 
 type updateUserRequest struct {
 	Name     *string `json:"name"      binding:"omitempty,min=2,max=255"`
 	Email    *string `json:"email"     binding:"omitempty,email"`
-	Role     *string `json:"role"      binding:"omitempty,oneof=admin cs"`
+	Role     *string `json:"role"      binding:"omitempty,oneof=admin cs marketing hrd"`
 	IsActive *bool   `json:"is_active"`
 }
 
@@ -364,15 +364,17 @@ func (h *Handler) UpdateMe(c *gin.Context) {
 }
 
 // RegisterRoutes registers all user management routes.
-func (h *Handler) RegisterRoutes(rg *gin.RouterGroup, authMW gin.HandlerFunc, adminOnly gin.HandlerFunc) {
+func (h *Handler) RegisterRoutes(rg *gin.RouterGroup, authMW gin.HandlerFunc, adminOnly gin.HandlerFunc, adminOrHrd gin.HandlerFunc) {
 	users := rg.Group("/users", authMW)
 	{
 		// Self-service routes (Admin & CS)
 		users.GET("/me", h.GetMe)
 		users.PUT("/me", h.UpdateMe)
 
-		// Admin-only routes
-		users.GET("", adminOnly, h.List)
+		// List users allowed for Admin and HRD (for team assignment and evaluations)
+		users.GET("", adminOrHrd, h.List)
+
+		// Admin-only routes for mutations
 		users.POST("", adminOnly, h.Create)
 		users.GET("/:id", adminOnly, h.GetByID)
 		users.PUT("/:id", adminOnly, h.Update)

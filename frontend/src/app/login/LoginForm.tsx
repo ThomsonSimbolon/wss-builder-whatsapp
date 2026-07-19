@@ -74,7 +74,7 @@ export function LoginForm() {
   }
 
   return (
-    <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
+    <form className="flex w-full max-w-sm flex-col gap-4" onSubmit={handleSubmit}>
       {/* Suppress Edge's native password reveal icon globally */}
       <style>{`input::-ms-reveal, input::-ms-clear { display: none !important; }`}</style>
 
@@ -110,11 +110,11 @@ export function LoginForm() {
           <button
             type="button"
             onClick={() => setShowPassword((prev) => !prev)}
-            className="shrink-0 text-ink/40 hover:text-ink/70 transition-colors"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-ink/40 transition-colors hover:bg-black/5 hover:text-ink/70 active:bg-black/10"
             tabIndex={-1}
             aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
           >
-            {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+            {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
           </button>
         </span>
       </label>

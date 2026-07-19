@@ -40,25 +40,27 @@ type Handlers struct {
 }
 
 // Register wires all domain routes onto the Gin engine.
+// Register wires all domain routes onto the Gin engine.
 func Register(engine *gin.Engine, h *Handlers, accessSecret string) {
-	authMW    := middleware.AuthMiddleware(accessSecret)
-	adminOnly := middleware.AdminOnly()
-	adminOrCS := middleware.AdminOrCS()
+	authMW     := middleware.AuthMiddleware(accessSecret)
+	adminOnly  := middleware.AdminOnly()
+	adminOrCS  := middleware.AdminOrCS()
+	adminOrHRD := middleware.AdminOrHRD()
 
 	// 1. Standard API version prefix (/api/v1/...)
 	v1 := engine.Group("/api/v1")
-	registerGroup(v1, h, authMW, adminOnly, adminOrCS)
+	registerGroup(v1, h, authMW, adminOnly, adminOrCS, adminOrHRD)
 
 	// 2. Next.js Frontend compatibility prefix (/api/v1/api/...)
 	// Since frontend queries still append '/api/...' to NEXT_PUBLIC_API_BASE_URL
 	v1Api := engine.Group("/api/v1/api")
-	registerGroup(v1Api, h, authMW, adminOnly, adminOrCS)
+	registerGroup(v1Api, h, authMW, adminOnly, adminOrCS, adminOrHRD)
 }
 
-func registerGroup(group *gin.RouterGroup, h *Handlers, authMW, adminOnly, adminOrCS gin.HandlerFunc) {
+func registerGroup(group *gin.RouterGroup, h *Handlers, authMW, adminOnly, adminOrCS, adminOrHRD gin.HandlerFunc) {
 	h.Auth.RegisterRoutes(group, authMW)
 	group.GET("/dashboard/stats", authMW, h.GetDashboardStats)
-	h.User.RegisterRoutes(group, authMW, adminOnly)
+	h.User.RegisterRoutes(group, authMW, adminOnly, adminOrHRD)
 	h.Device.RegisterRoutes(group, authMW, adminOnly, adminOrCS)
 	h.Contact.RegisterRoutes(group, authMW, adminOnly, adminOrCS)
 	h.Customer.RegisterRoutes(group, authMW)
