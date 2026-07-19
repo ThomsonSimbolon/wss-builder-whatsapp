@@ -64,6 +64,7 @@ export default function CampaignsPage() {
   const [recipientInputText, setRecipientInputText] = useState('');
   const [parsedRecipients, setParsedRecipients] = useState<{ phone: string; name: string }[]>([]);
   const [recipientSearchTerm, setRecipientSearchTerm] = useState('');
+  const [recipientMode, setRecipientMode] = useState<'csv' | 'manual'>('csv');
 
   // Selected campaign detail query
   const { data: detailData, isLoading: loadingDetail } = useGetCampaignQuery(
@@ -205,6 +206,8 @@ export default function CampaignsPage() {
     setSelectedTemplateId('');
     setRecipientInputText('');
     setParsedRecipients([]);
+    setRecipientSearchTerm('');
+    setRecipientMode('csv');
     setError(null);
   }
 
@@ -654,46 +657,87 @@ export default function CampaignsPage() {
 
                 {step === 3 && (
                   <>
-                    <div className="flex flex-col gap-3 rounded-lg border border-dashed border-line p-4 bg-surface/30">
-                      <h4 className="text-xs font-semibold text-ink flex items-center gap-1.5">
-                        <FileSpreadsheet size={15} /> Upload via CSV File (Rekomendasi)
-                      </h4>
-                      <input
-                        type="file"
-                        accept=".csv"
-                        onChange={handleCsvUpload}
-                        className="text-xs text-ink/60 file:mr-3 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-accent/10 file:text-accent hover:file:bg-accent/20"
-                      />
-                      <span className="text-[10px] text-ink/40">
-                        Format CSV harus berupa: <b className="font-mono">nomor_telepon,nama</b> di setiap baris. Contoh: <code className="bg-surface border border-line px-1 rounded font-mono">+6281234567,John</code>
-                      </span>
-                    </div>
+                    {parsedRecipients.length === 0 ? (
+                      <>
+                        <div className="flex gap-2 mb-2 p-1 bg-surface border border-line rounded-lg">
+                          <button
+                            type="button"
+                            onClick={() => setRecipientMode('csv')}
+                            className={`flex-1 py-1.5 text-xs font-semibold rounded-md transition-all ${
+                              recipientMode === 'csv'
+                                ? 'bg-white text-accent shadow-xs'
+                                : 'text-ink/60 hover:text-ink hover:bg-white/40'
+                            }`}
+                          >
+                            Upload File CSV
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setRecipientMode('manual')}
+                            className={`flex-1 py-1.5 text-xs font-semibold rounded-md transition-all ${
+                              recipientMode === 'manual'
+                                ? 'bg-white text-accent shadow-xs'
+                                : 'text-ink/60 hover:text-ink hover:bg-white/40'
+                            }`}
+                          >
+                            Input Manual
+                          </button>
+                        </div>
 
-                    <div className="flex flex-col gap-2">
-                      <h4 className="text-xs font-semibold text-ink flex items-center gap-1.5">
-                        <User size={15} /> Input Kontak Manual
-                      </h4>
-                      <textarea
-                        rows={4}
-                        className="rounded-md border border-line p-3 text-sm outline-none focus:border-accent resize-none leading-relaxed placeholder:text-ink/30"
-                        placeholder={`+62812345678, Thomson\n+62899876543, John Doe`}
-                        value={recipientInputText}
-                        onChange={(e) => setRecipientInputText(e.target.value)}
-                      />
-                      <button
-                        type="button"
-                        onClick={handleParseManualInput}
-                        className="h-8 rounded bg-surface border border-line text-xs font-medium text-ink/80 hover:bg-surface/90"
-                      >
-                        Proses Kontak Manual
-                      </button>
-                    </div>
-
-                    {parsedRecipients.length > 0 && (
-                      <div className="flex flex-col gap-3 border border-line rounded-lg bg-surface/30 p-4 mt-2">
-                        <div className="flex items-center gap-2 rounded-md bg-emerald-50 border border-emerald-200/60 p-2.5 text-xs text-emerald-800 leading-relaxed">
-                          <CheckCircle2 size={14} className="shrink-0 text-emerald-600" />
-                          <span>Berhasil memuat {parsedRecipients.length} penerima. Siap untuk dikirim!</span>
+                        {recipientMode === 'csv' ? (
+                          <div className="flex flex-col gap-3 rounded-xl border border-dashed border-line p-4 bg-surface/30">
+                            <h4 className="text-xs font-semibold text-ink flex items-center gap-1.5">
+                              <FileSpreadsheet size={15} className="text-accent" /> Upload via CSV File (Rekomendasi)
+                            </h4>
+                            <input
+                              type="file"
+                              accept=".csv"
+                              onChange={handleCsvUpload}
+                              className="text-xs text-ink/60 file:mr-3 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-accent/10 file:text-accent hover:file:bg-accent/20 cursor-pointer"
+                            />
+                            <span className="text-[10px] text-ink/40">
+                              Format CSV harus berupa: <b className="font-mono">nomor_telepon,nama</b> di setiap baris. Contoh: <code className="bg-surface border border-line px-1 rounded font-mono">+6281234567,John</code>
+                            </span>
+                          </div>
+                        ) : (
+                          <div className="flex flex-col gap-2">
+                            <h4 className="text-xs font-semibold text-ink flex items-center gap-1.5">
+                              <User size={15} className="text-accent" /> Input Kontak Manual
+                            </h4>
+                            <textarea
+                              rows={4}
+                              className="rounded-md border border-line p-3 text-sm outline-none focus:border-accent resize-none leading-relaxed placeholder:text-ink/30 bg-white"
+                              placeholder={`+62812345678, Thomson\n+62899876543, John Doe`}
+                              value={recipientInputText}
+                              onChange={(e) => setRecipientInputText(e.target.value)}
+                            />
+                            <button
+                              type="button"
+                              onClick={handleParseManualInput}
+                              className="h-9 rounded-md bg-surface border border-line text-xs font-semibold text-ink/80 hover:bg-surface/90 transition-all shadow-xs"
+                            >
+                              Proses Kontak Manual
+                            </button>
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      <div className="flex flex-col gap-3 border border-line rounded-xl bg-surface/30 p-4">
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="flex items-center gap-2 rounded-md bg-emerald-50 border border-emerald-250 p-2.5 text-xs text-emerald-800 leading-relaxed flex-1">
+                            <CheckCircle2 size={14} className="shrink-0 text-emerald-600" />
+                            <span className="font-semibold">Berhasil memuat {parsedRecipients.length} penerima. Siap untuk dikirim!</span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setParsedRecipients([]);
+                              setRecipientInputText('');
+                            }}
+                            className="h-10 px-3 rounded-md border border-red-200 bg-red-50 text-red-700 text-xs font-semibold hover:bg-red-105 transition-all shrink-0"
+                          >
+                            Reset Penerima
+                          </button>
                         </div>
 
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-line/60 pb-3 mt-1">
@@ -701,7 +745,7 @@ export default function CampaignsPage() {
                             <h4 className="text-xs font-bold text-ink">
                               Daftar Penerima Terbaca
                             </h4>
-                            <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-bold text-accent">
+                            <span className="rounded-full bg-accent/15 px-2.5 py-0.5 text-[10px] font-bold text-accent">
                               {parsedRecipients.length} Kontak
                             </span>
                           </div>
