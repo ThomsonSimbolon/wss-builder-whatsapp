@@ -3,6 +3,7 @@ package router
 import (
 	"github.com/gin-gonic/gin"
 	"github.com/wss-builder/backend/internal/analytics"
+	"github.com/wss-builder/backend/internal/antiban"
 	"github.com/wss-builder/backend/internal/auth"
 	"github.com/wss-builder/backend/internal/campaign"
 	"github.com/wss-builder/backend/internal/contact"
@@ -35,6 +36,7 @@ type Handlers struct {
 	Campaign     *campaign.Handler
 	Settings     *settings.Handler
 	Analytics    *analytics.Handler
+	AntiBan      *antiban.Handler
 	Ticket       *ticket.Handler
 	DB           *gorm.DB
 }
@@ -134,6 +136,13 @@ func registerGroup(group *gin.RouterGroup, h *Handlers, authMW, adminOnly, admin
 		campaigns.POST("/:id/pause", h.Campaign.Pause)
 		campaigns.POST("/:id/resume", h.Campaign.Resume)
 		campaigns.DELETE("/:id", h.Campaign.Delete)
+	}
+
+	// Anti-ban monitoring routes (Admin & Marketing only)
+	antiban := group.Group("/antiban", authMW, middleware.RequireRole("admin", "marketing"))
+	{
+		antiban.GET("/overview", h.AntiBan.GetOverview)
+		antiban.GET("/devices/:id", h.AntiBan.GetDeviceStatus)
 	}
 
 	// Settings routes (Admin only)

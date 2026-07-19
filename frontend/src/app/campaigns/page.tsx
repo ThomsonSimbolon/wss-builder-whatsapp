@@ -63,6 +63,7 @@ export default function CampaignsPage() {
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>('');
   const [recipientInputText, setRecipientInputText] = useState('');
   const [parsedRecipients, setParsedRecipients] = useState<{ phone: string; name: string }[]>([]);
+  const [recipientSearchTerm, setRecipientSearchTerm] = useState('');
 
   // Selected campaign detail query
   const { data: detailData, isLoading: loadingDetail } = useGetCampaignQuery(
@@ -80,6 +81,17 @@ export default function CampaignsPage() {
   const connectedDevices = useMemo(() => {
     return devices.filter((d) => d.status.toLowerCase() === 'connected');
   }, [devices]);
+
+  // Filter parsed recipients for displaying in list/search
+  const filteredRecipients = useMemo(() => {
+    if (!recipientSearchTerm.trim()) return parsedRecipients;
+    const term = recipientSearchTerm.toLowerCase();
+    return parsedRecipients.filter(
+      (r) =>
+        r.name.toLowerCase().includes(term) ||
+        r.phone.toLowerCase().includes(term)
+    );
+  }, [parsedRecipients, recipientSearchTerm]);
 
   const activeDetailCampaign = detailData?.data;
 
@@ -129,6 +141,11 @@ export default function CampaignsPage() {
 
     setParsedRecipients(parsed);
     setNotice(`Berhasil memproses ${parsed.length} nomor penerima.`);
+  }
+
+  // Delete recipient from parsed list
+  function handleDeleteRecipient(phone: string) {
+    setParsedRecipients((prev) => prev.filter((r) => r.phone !== phone));
   }
 
   // Template change fills text area
@@ -266,9 +283,9 @@ export default function CampaignsPage() {
           <div className="grid gap-4 sm:gap-6 grid-cols-1 lg:grid-cols-3">
             {/* Left: Campaign List */}
             <div className="lg:col-span-2 flex flex-col gap-4">
-              <section className="rounded-lg border border-line bg-white shadow-sm">
-                <div className="border-b border-line px-5 py-4 flex items-center justify-between">
-                  <h2 className="text-sm font-semibold text-ink">Daftar Campaign</h2>
+              <section className="rounded-xl border border-line bg-white shadow-sm overflow-hidden transition-all duration-300 hover:shadow-md">
+                <div className="border-b border-line px-5 py-4 flex items-center justify-between bg-gradient-to-r from-slate-50/50 to-transparent dark:from-slate-900/30">
+                  <h2 className="text-base font-bold text-ink">Daftar Campaign</h2>
                   <button onClick={() => refetchCampaigns()} className="text-ink/40 hover:text-ink transition-colors p-1" title="Muat Ulang">
                     <RefreshCw size={15} />
                   </button>
@@ -398,9 +415,9 @@ export default function CampaignsPage() {
 
             {/* Right: Campaign Details & Live Feed */}
             <div className="lg:col-span-1">
-              <section className="rounded-lg border border-line bg-white shadow-sm sticky top-20 min-h-[400px] flex flex-col">
-                <div className="border-b border-line px-5 py-4">
-                  <h2 className="text-sm font-semibold text-ink">Laporan & Status Penerima</h2>
+              <section className="rounded-xl border border-line bg-white shadow-sm sticky top-20 min-h-[400px] flex flex-col overflow-hidden transition-all duration-300 hover:shadow-md">
+                <div className="border-b border-line px-5 py-4 bg-gradient-to-r from-slate-50/50 to-transparent dark:from-slate-900/30">
+                  <h2 className="text-base font-bold text-ink">Laporan & Status Penerima</h2>
                 </div>
 
                 {!selectedCampaignId && (
@@ -484,20 +501,36 @@ export default function CampaignsPage() {
               </div>
 
               {/* Progress Steps Indicators */}
-              <div className="flex items-center justify-between gap-1 sm:gap-2 mt-4 px-1 overflow-x-auto pb-1 scrollbar-hide">
+              <div className="flex items-center w-full mt-5 mb-5 pb-4 border-b border-line/40 px-1 overflow-x-auto scrollbar-hide">
                 {[1, 2, 3].map((s) => (
-                  <div key={s} className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                    <div
-                      className={`h-5 w-5 sm:h-6 sm:w-6 rounded-full flex items-center justify-center text-[10px] sm:text-xs font-semibold ${
-                        step >= s ? 'bg-accent text-white' : 'bg-surface text-ink/40 border border-line'
-                      }`}
-                    >
-                      {s}
+                  <div key={s} className="flex items-center flex-1 last:flex-none">
+                    <div className="flex items-center gap-2 shrink-0">
+                      <div
+                        className={`h-6 w-6 sm:h-7 sm:w-7 rounded-full flex items-center justify-center text-xs font-semibold shrink-0 transition-colors duration-200 ${
+                          step >= s
+                            ? 'bg-accent text-white shadow-sm'
+                            : 'bg-surface text-ink/40 border border-line'
+                        }`}
+                      >
+                        {s}
+                      </div>
+                      <span
+                        className={`text-xs font-medium whitespace-nowrap transition-colors duration-200 ${
+                          step >= s ? 'text-ink' : 'text-ink/40'
+                        }`}
+                      >
+                        {s === 1 ? 'Detail' : s === 2 ? 'Konten' : 'Penerima'}
+                      </span>
                     </div>
-                    <span className={`text-[10px] sm:text-xs whitespace-nowrap ${step >= s ? 'text-ink font-medium' : 'text-ink/40'}`}>
-                      {s === 1 ? 'Detail' : s === 2 ? 'Konten' : 'Penerima'}
-                    </span>
-                    {s < 3 && <div className={`w-4 sm:w-8 h-0.5 shrink-0 ${step > s ? 'bg-accent' : 'bg-line'}`} />}
+                    {s < 3 && (
+                      <div className="flex-1 mx-3 sm:mx-6 h-0.5 min-w-[2rem] bg-line relative rounded-full overflow-hidden">
+                        <div
+                          className={`absolute top-0 left-0 h-full bg-accent transition-all duration-300 ${
+                            step > s ? 'w-full' : 'w-0'
+                          }`}
+                        />
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -657,17 +690,72 @@ export default function CampaignsPage() {
                     </div>
 
                     {parsedRecipients.length > 0 && (
-                      <div className="flex flex-col gap-1.5 border border-line rounded bg-surface/50 p-3 max-h-[150px] overflow-y-auto overflow-x-auto">
-                        <h4 className="text-xs font-semibold text-ink whitespace-nowrap">
-                          Daftar Penerima Terbaca ({parsedRecipients.length})
-                        </h4>
-                        <div className="divide-y divide-line text-xs min-w-max">
-                          {parsedRecipients.map((r, i) => (
-                            <div key={i} className="py-1.5 flex justify-between gap-4 sm:gap-8 text-ink/70">
-                              <span className="truncate max-w-[100px] sm:max-w-none">{r.name || 'Tanpa nama'}</span>
-                              <span className="font-semibold shrink-0">{r.phone}</span>
-                            </div>
-                          ))}
+                      <div className="flex flex-col gap-3 border border-line rounded-lg bg-surface/30 p-4 mt-2">
+                        <div className="flex items-center gap-2 rounded-md bg-emerald-50 border border-emerald-200/60 p-2.5 text-xs text-emerald-800 leading-relaxed">
+                          <CheckCircle2 size={14} className="shrink-0 text-emerald-600" />
+                          <span>Berhasil memuat {parsedRecipients.length} penerima. Siap untuk dikirim!</span>
+                        </div>
+
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-line/60 pb-3 mt-1">
+                          <div className="flex items-center gap-2">
+                            <h4 className="text-xs font-bold text-ink">
+                              Daftar Penerima Terbaca
+                            </h4>
+                            <span className="rounded-full bg-accent/15 px-2 py-0.5 text-[10px] font-bold text-accent">
+                              {parsedRecipients.length} Kontak
+                            </span>
+                          </div>
+                          
+                          {/* Search bar */}
+                          <input
+                            type="text"
+                            placeholder="Cari nama / nomor..."
+                            className="h-8 w-full sm:w-48 rounded-md border border-line bg-white px-2.5 text-xs outline-none focus:border-accent transition-colors"
+                            value={recipientSearchTerm}
+                            onChange={(e) => setRecipientSearchTerm(e.target.value)}
+                          />
+                        </div>
+
+                        <div className="max-h-[160px] overflow-y-auto border border-line rounded-md bg-white">
+                          <table className="w-full text-left border-collapse">
+                            <thead>
+                              <tr className="bg-surface/50 border-b border-line text-[10px] font-bold text-ink/50 uppercase tracking-wider">
+                                <th className="py-2 px-3 w-8 text-center">#</th>
+                                <th className="py-2 px-3">Nama</th>
+                                <th className="py-2 px-3">Nomor Telepon</th>
+                                <th className="py-2 px-3 w-12 text-center">Aksi</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-line text-xs">
+                              {filteredRecipients.length === 0 ? (
+                                <tr>
+                                  <td colSpan={4} className="py-6 text-center text-ink/40">
+                                    Penerima tidak ditemukan.
+                                  </td>
+                                </tr>
+                              ) : (
+                                filteredRecipients.map((r, i) => (
+                                  <tr key={r.phone} className="hover:bg-surface/30 transition-colors group">
+                                    <td className="py-2 px-3 text-center text-ink/40 font-mono text-[10px]">{i + 1}</td>
+                                    <td className="py-2 px-3 font-medium text-ink truncate max-w-[120px]">
+                                      {r.name || <span className="text-ink/30 italic">Tanpa Nama</span>}
+                                    </td>
+                                    <td className="py-2 px-3 font-mono text-[11px] text-ink/80">{r.phone}</td>
+                                    <td className="py-2 px-3 text-center">
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDeleteRecipient(r.phone)}
+                                        className="inline-flex h-6 w-6 items-center justify-center rounded text-ink/40 hover:bg-red-50 hover:text-red-600 transition-colors"
+                                        title="Hapus dari daftar"
+                                      >
+                                        <Trash2 size={13} />
+                                      </button>
+                                    </td>
+                                  </tr>
+                                ))
+                              )}
+                            </tbody>
+                          </table>
                         </div>
                       </div>
                     )}

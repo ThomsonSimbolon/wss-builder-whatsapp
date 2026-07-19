@@ -11,7 +11,7 @@ export const baseApi = createApi({
       return headers;
     },
   }),
-  tagTypes: ['Health', 'Device', 'Contact', 'Segment', 'Campaign', 'Conversation', 'Team', 'QuickReply', 'MessageTemplate', 'Notification', 'APIKey', 'Webhook', 'AuditLog', 'HRDNote', 'Analytics', 'Ticket', 'TicketStats'],
+  tagTypes: ['Health', 'Device', 'Contact', 'Segment', 'Campaign', 'Conversation', 'Team', 'QuickReply', 'MessageTemplate', 'Notification', 'APIKey', 'Webhook', 'AuditLog', 'HRDNote', 'Analytics', 'Ticket', 'TicketStats', 'AntiBan'],
   endpoints: (builder) => ({
     health: builder.query<{ success: boolean; data: { status: string } }, void>({
       query: () => '/health',

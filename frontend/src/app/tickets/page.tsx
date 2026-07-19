@@ -64,14 +64,44 @@ function StatCard({ label, value, icon: Icon, colorClass }: {
   icon: any;
   colorClass: string;
 }) {
+  let border = 'hover:border-accent/45';
+  let topLine = 'bg-gradient-to-r from-accent/80 to-accent';
+  let iconBox = 'bg-gradient-to-br from-accent/80 to-accent text-white shadow-sm shadow-accent/15 dark:shadow-none';
+  let valText = 'text-ink';
+
+  if (colorClass.includes('green')) {
+    border = 'hover:border-emerald-500/40';
+    topLine = 'bg-gradient-to-r from-emerald-400 to-emerald-500';
+    iconBox = 'bg-gradient-to-br from-emerald-400 to-emerald-600 text-white shadow-sm shadow-emerald-100 dark:shadow-none';
+    valText = 'text-emerald-600 dark:text-emerald-400';
+  } else if (colorClass.includes('blue')) {
+    border = 'hover:border-sky-500/40';
+    topLine = 'bg-gradient-to-r from-sky-400 to-sky-500';
+    iconBox = 'bg-gradient-to-br from-sky-400 to-sky-600 text-white shadow-sm shadow-sky-100 dark:shadow-none';
+    valText = 'text-sky-600 dark:text-sky-400';
+  } else if (colorClass.includes('amber') || colorClass.includes('orange')) {
+    border = 'hover:border-amber-500/40';
+    topLine = 'bg-gradient-to-r from-amber-400 to-amber-500';
+    iconBox = 'bg-gradient-to-br from-amber-400 to-amber-600 text-white shadow-sm shadow-amber-100 dark:shadow-none';
+    valText = 'text-amber-600 dark:text-amber-400';
+  } else if (colorClass.includes('red')) {
+    border = 'hover:border-red-500/40';
+    topLine = 'bg-gradient-to-r from-red-400 to-red-500';
+    iconBox = 'bg-gradient-to-br from-red-400 to-red-600 text-white shadow-sm shadow-red-100 dark:shadow-none';
+    valText = 'text-red-600 dark:text-red-400';
+  }
+
   return (
-    <div className="flex items-center gap-4 rounded-md border border-line bg-white p-4 shadow-sm">
-      <div className={`flex h-12 w-12 items-center justify-center rounded-lg ${colorClass}`}>
-        <Icon size={22} />
-      </div>
-      <div>
-        <p className="text-2xl font-bold text-ink">{value}</p>
-        <p className="text-xs text-ink/60">{label}</p>
+    <div className={`group relative overflow-hidden rounded-xl border border-line bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md ${border}`}>
+      <div className={`absolute top-0 left-0 w-full h-[4px] ${topLine}`} />
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400">{label}</p>
+          <p className={`mt-2 text-2xl font-extrabold tracking-tight ${valText}`}>{value}</p>
+        </div>
+        <div className={`flex h-11 w-11 items-center justify-center rounded-xl transition-all duration-300 group-hover:scale-110 ${iconBox}`}>
+          <Icon size={22} />
+        </div>
       </div>
     </div>
   );
@@ -253,7 +283,7 @@ export default function TicketsPage() {
           {activeTab === 'list' && (
             <div className="flex flex-col gap-4">
               {/* Filters */}
-              <div className="flex flex-wrap items-center gap-3 rounded-md border border-line bg-white p-4 shadow-sm">
+              <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-white p-5 shadow-sm transition-all duration-300 hover:shadow-md">
                 <div className="flex items-center gap-2 flex-1 min-w-[200px]">
                   <Search size={16} className="text-ink/40 shrink-0" />
                   <input
@@ -289,10 +319,10 @@ export default function TicketsPage() {
               </div>
 
               {/* Table */}
-              <div className="rounded-md border border-line bg-white shadow-sm overflow-hidden">
+              <div className="rounded-xl border border-line bg-white shadow-sm overflow-hidden transition-all duration-300 hover:shadow-md">
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
-                    <thead className="bg-surface text-xs font-semibold text-ink/70 uppercase tracking-wide">
+                    <thead className="bg-gradient-to-r from-slate-50/50 to-transparent dark:from-slate-900/30 border-b border-line text-xs font-bold text-ink/70 uppercase tracking-wide">
                       <tr>
                         <th className="px-4 py-3 text-left">ID</th>
                         <th className="px-4 py-3 text-left">{lang === 'id' ? 'Judul' : 'Title'}</th>
@@ -365,7 +395,7 @@ export default function TicketsPage() {
 
           {/* Tab: Create */}
           {activeTab === 'create' && isAdmin && (
-            <div className="rounded-md border border-line bg-white p-6 shadow-sm w-full">
+            <div className="rounded-xl border border-line bg-white p-6 shadow-sm w-full transition-all duration-300 hover:shadow-md">
               <h2 className="text-lg font-semibold text-ink mb-4">
                 {lang === 'id' ? 'Buat Tiket Baru' : 'Create New Ticket'}
               </h2>

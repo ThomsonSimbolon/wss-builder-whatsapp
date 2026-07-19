@@ -71,10 +71,10 @@ export default function CustomersPage() {
           />
 
           {isLoading ? (
-            <div className="rounded-md border border-line bg-white shadow-sm overflow-hidden">
+            <div className="rounded-xl border border-line bg-white shadow-sm overflow-hidden">
               <table className="w-full text-left text-sm text-ink">
                 <thead>
-                  <tr className="border-b border-line bg-surface text-xs font-semibold uppercase tracking-wider text-ink/60">
+                  <tr className="border-b border-line bg-gradient-to-r from-slate-50/50 to-transparent dark:from-slate-900/30 text-xs font-bold uppercase tracking-wider text-ink/60">
                     <th className="px-5 py-3 w-12 text-center">{trans('colNo')}</th>
                     <th className="px-5 py-3">{lang === 'id' ? 'Pelanggan' : 'Customer'}</th>
                     <th className="px-5 py-3">{lang === 'id' ? 'Nomor WhatsApp' : 'WhatsApp Number'}</th>
@@ -89,10 +89,10 @@ export default function CustomersPage() {
               </table>
             </div>
           ) : (
-            <div className="rounded-md border border-line bg-white shadow-sm overflow-hidden flex flex-col justify-between">
+            <div className="rounded-xl border border-line bg-white shadow-sm overflow-hidden flex flex-col justify-between transition-all duration-300 hover:shadow-md">
               <table className="w-full text-left text-sm text-ink">
                 <thead>
-                  <tr className="border-b border-line bg-surface text-xs font-semibold uppercase tracking-wider text-ink/60">
+                  <tr className="border-b border-line bg-gradient-to-r from-slate-50/50 to-transparent dark:from-slate-900/30 text-xs font-bold uppercase tracking-wider text-ink/60">
                     <th className="px-5 py-3 w-12 text-center">{trans('colNo')}</th>
                     <th className="px-5 py-3">{lang === 'id' ? 'Pelanggan' : 'Customer'}</th>
                     <th className="px-5 py-3">{lang === 'id' ? 'Nomor WhatsApp' : 'WhatsApp Number'}</th>

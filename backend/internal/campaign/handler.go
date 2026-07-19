@@ -2,7 +2,10 @@ package campaign
 
 import (
 	"errors"
+	"fmt"
+	"regexp"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -22,6 +25,99 @@ func NewHandler(svc *Service) *Handler {
 }
 
 // DTOs for client request payloads
+
+// Anti-ban configuration constants
+const (
+	MinDelaySeconds         = 10  // Minimum delay between messages (anti-ban)
+	MaxDelaySeconds         = 60  // Maximum delay between messages
+	MaxRecipientsPerCampaign = 200 // Maximum recipients per campaign (anti-ban)
+)
+
+// === ANTI-BAN: Geographic Filtering (Fase 3) ===
+// Countries that are more strictly monitored by WhatsApp
+// These countries require extra caution when sending bulk messages
+var restrictedCountries = map[string]string{
+	"1":  "US/Canada",    // USA/Canada - very strict
+	"44": "UK",           // United Kingdom
+	"49": "Germany",      // Germany
+	"33": "France",       // France
+	"34": "Spain",        // Spain
+	"39": "Italy",        // Italy
+	"82": "South Korea",  // South Korea
+	"81": "Japan",        // Japan
+}
+
+// High risk countries - messages may be flagged more easily
+var highRiskCountries = map[string]string{
+	"91":  "India",
+	"234": "Nigeria",
+	"254": "Kenya",
+	"233": "Ghana",
+	"225": "Ivory Coast",
+	"223": "Mali",
+	"216": "Tunisia",
+	"20":  "Egypt",
+}
+
+// phoneRegex matches E.164 phone numbers
+var phoneRegex = regexp.MustCompile(`^\+?(\d{1,4})?(\d{6,14})$`)
+
+// extractCountryCode extracts the country code from a phone number
+func extractCountryCode(phone string) string {
+	// Remove all non-digit characters except leading +
+	cleaned := ""
+	hasPlus := false
+	for _, c := range phone {
+		if c == '+' {
+			hasPlus = true
+			continue
+		}
+		if c >= '0' && c <= '9' {
+			cleaned += string(c)
+		}
+	}
+
+	if !hasPlus || len(cleaned) < 2 {
+		return ""
+	}
+
+	// Common country codes are 1-3 digits
+	// Try to match country codes in order of length (longest first)
+	for i := 3; i >= 1; i-- {
+		if len(cleaned) >= i {
+			code := cleaned[:i]
+			if _, ok := restrictedCountries[code]; ok {
+				return code
+			}
+			if _, ok := highRiskCountries[code]; ok {
+				return code
+			}
+		}
+	}
+
+	return ""
+}
+
+// validateRecipientCountry validates a recipient's country for anti-ban filtering
+func validateRecipientCountry(phone string) (bool, string) {
+	code := extractCountryCode(phone)
+	if code == "" {
+		return true, "" // Can't determine country, allow
+	}
+
+	if country, ok := restrictedCountries[code]; ok {
+		return false, fmt.Sprintf("Country %s (%s) requires extra verification for bulk messaging", country, "+"+code)
+	}
+
+	if country, ok := highRiskCountries[code]; ok {
+		return false, fmt.Sprintf("Country %s (%s) has high spam flagging rate. Consider using a dedicated number.", country, "+"+code)
+	}
+
+	return true, ""
+}
+
+// === END GEOGRAPHIC FILTERING ===
+
 type recipientInput struct {
 	Phone string `json:"phone" binding:"required,min=5,max=30"`
 	Name  string `json:"name" binding:"max=255"`
@@ -130,6 +226,83 @@ func (h *Handler) Create(c *gin.Context) {
 		return
 	}
 
+	// === ANTI-BAN VALIDATION (Fase 1) ===
+
+	// 1. Validate maximum recipients per campaign
+	if len(req.Recipients) > MaxRecipientsPerCampaign {
+		response.BadRequest(c, fmt.Sprintf(
+			"maksimal %d recipient per campaign. Pecah menjadi beberapa campaign untuk mengurangi risiko ban.",
+			MaxRecipientsPerCampaign,
+		))
+		return
+	}
+
+	// 2. Validate and normalize delay values (anti-ban: prevent too-fast sending)
+	delayMin := req.DelayMin
+	if delayMin <= 0 {
+		delayMin = MinDelaySeconds // Default minimum
+	}
+	if delayMin < MinDelaySeconds {
+		response.BadRequest(c, fmt.Sprintf(
+			"delay minimum adalah %d detik untuk mencegah risiko ban.",
+			MinDelaySeconds,
+		))
+		return
+	}
+
+	delayMax := req.DelayMax
+	if delayMax <= 0 {
+		delayMax = delayMin + 10 // Default: 10 detik lebih dari min
+	}
+	if delayMax > MaxDelaySeconds {
+		response.BadRequest(c, fmt.Sprintf(
+			"delay maximum adalah %d detik.",
+			MaxDelaySeconds,
+		))
+		return
+	}
+	if delayMax < delayMin {
+		delayMax = delayMin + 10
+	}
+
+	// === ANTI-BAN: Geographic Filtering (Fase 3) ===
+	// Check for restricted or high-risk countries
+	restrictedRecipients := []string{}
+	highRiskRecipients := []string{}
+
+	for _, r := range req.Recipients {
+		valid, msg := validateRecipientCountry(r.Phone)
+		if !valid {
+			if strings.Contains(msg, "requires extra verification") {
+				restrictedRecipients = append(restrictedRecipients, r.Phone)
+			} else if strings.Contains(msg, "high spam flagging") {
+				highRiskRecipients = append(highRiskRecipients, r.Phone)
+			}
+		}
+	}
+
+	// Block if any restricted country recipients found
+	if len(restrictedRecipients) > 0 {
+		response.BadRequest(c, fmt.Sprintf(
+			"Tidak dapat mengirim ke %d nomor dari negara terbatas (US/UK/Germany dll). "+
+				"Hapus nomor ini atau gunakan API WhatsApp Business untuk negara ini.",
+			len(restrictedRecipients),
+		))
+		return
+	}
+
+	// Warn about high-risk countries (but allow)
+	if len(highRiskRecipients) > 0 {
+		logger := fmt.Sprintf("Peringatan: %d nomor dari negara dengan tingkat spam tinggi (India/Nigeria dll). "+
+			"Nomor dapat di-flag sebagai spam lebih mudah. Pertimbangkan menggunakan nomor khusus.",
+			len(highRiskRecipients))
+		// Log warning but continue (we'll include in response)
+		_ = logger
+	}
+	// === END GEOGRAPHIC FILTERING ===
+
+	// === END ANTI-BAN VALIDATION ===
+
 	var scheduledAt *time.Time
 	if req.ScheduledAt != nil && *req.ScheduledAt != "" {
 		t, err := time.Parse(time.RFC3339, *req.ScheduledAt)
@@ -160,8 +333,8 @@ func (h *Handler) Create(c *gin.Context) {
 		TemplateID:  req.TemplateID,
 		Content:     req.Content,
 		ScheduledAt: scheduledAt,
-		DelayMin:    req.DelayMin,
-		DelayMax:    req.DelayMax,
+		DelayMin:    delayMin,    // Use validated delay values
+		DelayMax:    delayMax,    // Use validated delay values
 		Recipients:  recList,
 	})
 	if err != nil {

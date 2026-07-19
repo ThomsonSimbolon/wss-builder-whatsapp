@@ -46,10 +46,10 @@ export default function SessionsPage() {
           />
 
           {isLoading ? (
-            <div className="rounded-md border border-line bg-white shadow-sm overflow-hidden">
+            <div className="rounded-xl border border-line bg-white shadow-sm overflow-hidden">
               <table className="w-full text-left text-sm text-ink">
                 <thead>
-                  <tr className="border-b border-line bg-surface text-xs font-semibold uppercase tracking-wider text-ink/60">
+                  <tr className="border-b border-line bg-gradient-to-r from-slate-50/50 to-transparent dark:from-slate-900/30 text-xs font-bold uppercase tracking-wider text-ink/60">
                     <th className="px-5 py-3 w-12 text-center">{trans('colNo')}</th>
                     <th className="px-5 py-3">{trans('colName')}</th>
                     <th className="px-5 py-3">{trans('colEmail')}</th>
@@ -65,10 +65,10 @@ export default function SessionsPage() {
               </table>
             </div>
           ) : (
-            <div className="rounded-md border border-line bg-white shadow-sm overflow-hidden flex flex-col justify-between">
+            <div className="rounded-xl border border-line bg-white shadow-sm overflow-hidden flex flex-col justify-between transition-all duration-300 hover:shadow-md">
               <table className="w-full text-left text-sm text-ink">
                 <thead>
-                  <tr className="border-b border-line bg-surface text-xs font-semibold uppercase tracking-wider text-ink/60">
+                  <tr className="border-b border-line bg-gradient-to-r from-slate-50/50 to-transparent dark:from-slate-900/30 text-xs font-bold uppercase tracking-wider text-ink/60">
                     <th className="px-5 py-3 w-12 text-center">{trans('colNo')}</th>
                     <th className="px-5 py-3">{trans('colName')}</th>
                     <th className="px-5 py-3">{trans('colEmail')}</th>
@@ -99,7 +99,7 @@ export default function SessionsPage() {
                                 ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
                                 : s.userRole === 'marketing'
                                   ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                                  : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                  : 'bg-accent/10 text-accent border border-accent/20 dark:border-accent/40 dark:bg-accent/25 dark:text-accent/90'
                           }`}>
                             {s.userRole.toUpperCase()}
                           </span>

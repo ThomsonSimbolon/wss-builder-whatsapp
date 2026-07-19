@@ -158,9 +158,9 @@ export default function TemplatesPage() {
 
           <section className="grid gap-6 xl:grid-cols-[1fr_420px]">
             {/* Left panel: Templates list */}
-            <div className="rounded-md border border-line bg-white shadow-sm">
-              <div className="border-b border-line px-5 py-4">
-                <h2 className="text-base font-semibold text-ink">{lang === 'id' ? 'Daftar Template' : 'Template List'}</h2>
+            <div className="rounded-xl border border-line bg-white shadow-sm overflow-hidden transition-all duration-300 hover:shadow-md">
+              <div className="border-b border-line px-5 py-4 bg-gradient-to-r from-slate-50/50 to-transparent dark:from-slate-900/30">
+                <h2 className="text-base font-bold text-ink">{lang === 'id' ? 'Daftar Template' : 'Template List'}</h2>
                 <p className="mt-1 text-sm text-ink/65">
                   {lang === 'id' ? 'Pilih template untuk melihat konten lengkap.' : 'Select a template to view the full content.'}
                 </p>
@@ -240,12 +240,12 @@ export default function TemplatesPage() {
             </div>
 
             {/* Right panel: Details preview */}
-            <div className="rounded-md border border-line bg-white shadow-sm">
+            <div className="rounded-xl border border-line bg-white shadow-sm overflow-hidden transition-all duration-300 hover:shadow-md">
               {selectedTemplate ? (
                 <div className="flex flex-col h-full">
-                  <div className="flex items-center justify-between border-b border-line px-5 py-4">
+                  <div className="flex items-center justify-between border-b border-line px-5 py-4 bg-gradient-to-r from-slate-50/50 to-transparent dark:from-slate-900/30">
                     <div>
-                      <h2 className="text-base font-semibold text-ink">{selectedTemplate.name}</h2>
+                      <h2 className="text-base font-bold text-ink">{selectedTemplate.name}</h2>
                       {selectedTemplate.category && (
                         <p className="mt-1 text-xs text-ink/65">
                           {lang === 'id' ? 'Kategori:' : 'Category:'} <span className="font-bold text-accent">{selectedTemplate.category}</span>

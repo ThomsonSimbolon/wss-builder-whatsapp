@@ -30,23 +30,48 @@ function MetricCard({
   subValue?: string;
   variant?: 'default' | 'success' | 'warning' | 'danger';
 }) {
-  const variantClasses = {
-    default: 'text-ink',
-    success: 'text-green-600',
-    warning: 'text-amber-600',
-    danger: 'text-red-600',
+  const styles = {
+    default: {
+      border: 'hover:border-accent/45',
+      topLine: 'bg-gradient-to-r from-accent/80 to-accent',
+      iconBox: 'bg-gradient-to-br from-accent/80 to-accent text-white shadow-sm shadow-accent/15 dark:shadow-none',
+      valText: 'text-ink',
+    },
+    success: {
+      border: 'hover:border-emerald-500/40',
+      topLine: 'bg-gradient-to-r from-emerald-400 to-emerald-500',
+      iconBox: 'bg-gradient-to-br from-emerald-400 to-emerald-600 text-white shadow-sm shadow-emerald-100 dark:shadow-none',
+      valText: 'text-emerald-600 dark:text-emerald-400',
+    },
+    warning: {
+      border: 'hover:border-amber-500/40',
+      topLine: 'bg-gradient-to-r from-amber-400 to-amber-500',
+      iconBox: 'bg-gradient-to-br from-amber-400 to-amber-600 text-white shadow-sm shadow-amber-100 dark:shadow-none',
+      valText: 'text-amber-600 dark:text-amber-400',
+    },
+    danger: {
+      border: 'hover:border-red-500/40',
+      topLine: 'bg-gradient-to-r from-red-400 to-red-500',
+      iconBox: 'bg-gradient-to-br from-red-400 to-red-600 text-white shadow-sm shadow-red-100 dark:shadow-none',
+      valText: 'text-red-600 dark:text-red-400',
+    },
   };
 
+  const currentStyle = styles[variant];
+
   return (
-    <div className="flex flex-col rounded-md border border-line bg-white p-4 shadow-sm">
-      <div className="flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-md bg-accent/10 text-accent">
-          <Icon size={20} />
-        </div>
+    <div className={`group relative overflow-hidden rounded-xl border border-line bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md ${currentStyle.border}`}>
+      <div className={`absolute top-0 left-0 w-full h-[4px] ${currentStyle.topLine}`} />
+      <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-medium uppercase tracking-wider text-ink/50">{label}</p>
-          <p className={`text-xl font-bold ${variantClasses[variant]}`}>{value}</p>
-          {subValue && <p className="text-xs text-ink/45">{subValue}</p>}
+          <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400">{label}</p>
+          <p className={`mt-2 text-2xl font-extrabold tracking-tight ${currentStyle.valText}`}>{value}</p>
+          {subValue && (
+            <p className="mt-1 text-xs font-semibold text-ink/60">{subValue}</p>
+          )}
+        </div>
+        <div className={`flex h-11 w-11 items-center justify-center rounded-xl transition-all duration-300 group-hover:scale-110 ${currentStyle.iconBox}`}>
+          <Icon size={22} />
         </div>
       </div>
     </div>
@@ -96,7 +121,7 @@ function CSPerformanceSection({ isHRD }: { isHRD: boolean }) {
   }
 
   return (
-    <div className="rounded-md border border-line bg-white shadow-sm overflow-hidden">
+    <div className="rounded-xl border border-line bg-white shadow-sm overflow-hidden transition-all duration-300 hover:shadow-md">
       <div className="border-b border-line bg-surface px-5 py-4">
         <h3 className="text-sm font-semibold text-ink flex items-center gap-2">
           <Users size={16} className="text-accent" />
@@ -199,7 +224,7 @@ function ResponseTimeOverview() {
   }
 
   return (
-    <div className="rounded-md border border-line bg-white shadow-sm p-5">
+    <div className="rounded-xl border border-line bg-white shadow-sm p-5 transition-all duration-300 hover:shadow-md">
       <h3 className="text-sm font-semibold text-ink flex items-center gap-2 mb-4">
         <Clock size={16} className="text-accent" />
         {lang === 'id' ? 'Ringkasan Response Time' : 'Response Time Summary'}
@@ -250,7 +275,7 @@ function DeviceStatusOverview() {
     : 0;
 
   return (
-    <div className="rounded-md border border-line bg-white shadow-sm p-5">
+    <div className="rounded-xl border border-line bg-white shadow-sm p-5 transition-all duration-300 hover:shadow-md">
       <h3 className="text-sm font-semibold text-ink flex items-center gap-2 mb-4">
         <Smartphone size={16} className="text-accent" />
         {lang === 'id' ? 'Status Device' : 'Device Status'}
@@ -292,7 +317,7 @@ function HRDNotesSection() {
   const { data: teamsData } = useGetTeamsQuery();
 
   return (
-    <div className="rounded-md border border-line bg-white shadow-sm overflow-hidden">
+    <div className="rounded-xl border border-line bg-white shadow-sm overflow-hidden transition-all duration-300 hover:shadow-md">
       <div className="border-b border-line bg-surface px-5 py-4">
         <h3 className="text-sm font-semibold text-ink flex items-center gap-2">
           <StickyNote size={16} className="text-amber-500" />

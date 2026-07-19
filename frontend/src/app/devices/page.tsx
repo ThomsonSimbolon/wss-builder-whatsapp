@@ -18,10 +18,10 @@ import {
 import { useAppSelector } from '@/store/hooks';
 
 const statusClass: Record<string, string> = {
-  connected:    'bg-green-50 text-green-700 border-green-200',
-  connecting:   'bg-blue-50 text-blue-700 border-blue-200',
-  logged_out:   'bg-red-50 text-red-700 border-red-200',
-  disconnected: 'bg-red-50 text-red-700 border-red-200',
+  connected:    'bg-accent/10 text-accent border-accent/20 dark:bg-accent/20 dark:text-accent/90 dark:border-accent/40 font-bold',
+  connecting:   'bg-sky-50 text-sky-700 border-sky-200 font-bold dark:bg-sky-950/25 dark:text-sky-400 dark:border-sky-900/40',
+  logged_out:   'bg-red-50 text-red-700 border-red-200 font-bold dark:bg-red-950/25 dark:text-red-400 dark:border-red-900/40',
+  disconnected: 'bg-red-50 text-red-700 border-red-200 font-bold dark:bg-red-950/25 dark:text-red-400 dark:border-red-900/40',
 };
 
 // ─── QR Modal: isolated component so polling only runs when modal is open ─────
@@ -181,7 +181,7 @@ export default function DevicesPage() {
           />
 
           {isAdmin && (
-            <section className="rounded-md border border-line bg-white p-5 shadow-sm">
+            <section className="rounded-xl border border-line bg-white p-5 shadow-sm transition-all duration-300 hover:shadow-md">
               <form className="grid gap-3 md:grid-cols-[1fr_auto]" onSubmit={handleCreate}>
                 <label className="flex flex-col gap-2 text-sm font-medium text-ink">
                   {trans('devFormName')}
@@ -204,11 +204,11 @@ export default function DevicesPage() {
             </section>
           )}
 
-          <section className="rounded-md border border-line bg-white shadow-sm">
-            <div className="border-b border-line px-5 py-4">
-              <h2 className="text-base font-semibold text-ink">{trans('devListHeader')}</h2>
+          <section className="rounded-xl border border-line bg-white shadow-sm overflow-hidden transition-all duration-300 hover:shadow-md">
+            <div className="border-b border-line px-5 py-4 bg-gradient-to-r from-slate-50/50 to-transparent dark:from-slate-900/30">
+              <h2 className="text-base font-bold text-ink">{trans('devListHeader')}</h2>
             </div>
-            <div className="divide-y divide-line">
+            <div className="divide-y divide-line/60">
               {isLoading && (
                 <div className="divide-y divide-line">
                   <DeviceListItemSkeleton />
@@ -224,9 +224,9 @@ export default function DevicesPage() {
                   key={device.ID ?? index}
                   className="flex flex-col gap-3 px-4 py-4 sm:grid sm:gap-4 sm:px-5 sm:py-4 lg:grid lg:grid-cols-[1fr_auto] lg:items-center"
                 >
-                  <div className="flex items-start gap-3">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-accent/10 text-accent">
-                      <Smartphone size={20} />
+                  <div className="flex items-center gap-3.5">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-accent/80 to-accent text-white shadow-md shadow-accent/15 transition-all duration-300 group-hover:scale-105">
+                      <Smartphone size={22} />
                     </div>
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
@@ -246,27 +246,27 @@ export default function DevicesPage() {
                   </div>
 
                   {isAdmin ? (
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap gap-2 sm:gap-2.5">
                       <button
                         type="button"
                         onClick={() => handleOpenQr(device.ID)}
-                        className="flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-md border border-line px-3 text-sm text-ink/70 hover:bg-surface sm:h-9 sm:gap-2 sm:px-3"
+                        className="flex h-9 items-center justify-center gap-1.5 rounded-lg border border-line bg-white px-4 text-xs font-bold text-ink/70 hover:bg-slate-50 transition-colors shadow-sm"
                       >
-                        <QrCode size={16} /> <span className="hidden sm:inline">QR</span>
+                        <QrCode size={14} /> <span>QR</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => handleOpenQr(device.ID)}
-                        className="flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-md border border-line px-3 text-sm text-ink/70 hover:bg-surface sm:h-9 sm:gap-2 sm:px-3"
+                        className="flex h-9 items-center justify-center gap-1.5 rounded-lg border border-line bg-white px-4 text-xs font-bold text-ink/70 hover:bg-slate-50 transition-colors shadow-sm"
                       >
-                        <RefreshCw size={16} /> <span className="hidden sm:inline">{lang === 'id' ? 'Reload' : 'Reload'}</span>
+                        <RefreshCw size={14} /> <span>{lang === 'id' ? 'Reload' : 'Reload'}</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => logoutDevice(device.ID)}
-                        className="flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-md border border-red-200 px-3 text-sm text-red-700 hover:bg-red-50 sm:h-9 sm:gap-2 sm:px-3"
+                        className="flex h-9 items-center justify-center gap-1.5 rounded-lg border border-red-200 bg-white px-4 text-xs font-bold text-red-700 hover:bg-red-50 hover:text-red-800 transition-colors shadow-sm"
                       >
-                        <LogOut size={16} /> <span className="hidden sm:inline">Logout</span>
+                        <LogOut size={14} /> <span>Logout</span>
                       </button>
                     </div>
                   ) : (

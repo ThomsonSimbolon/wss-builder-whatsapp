@@ -300,12 +300,12 @@ export default function ContactsPage() {
         {contactsError ? <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{lang === 'id' ? 'Kontak gagal dimuat. Pastikan API backend aktif dan token login valid.' : 'Failed to load contacts. Ensure the backend API is active and token is valid.'}</div> : null}
 
         <section className="grid gap-4 lg:grid-cols-[1fr_420px]">
-          <div className="rounded-md border border-line bg-white shadow-sm flex flex-col h-full justify-between">
+          <div className="rounded-xl border border-line bg-white shadow-sm flex flex-col h-full justify-between overflow-hidden transition-all duration-300 hover:shadow-md">
             <div>
-              <div className="flex flex-col gap-3 border-b border-line px-5 py-4 md:flex-row md:items-center md:justify-between">
+              <div className="flex flex-col gap-3 border-b border-line px-5 py-4 md:flex-row md:items-center md:justify-between bg-gradient-to-r from-slate-50/50 to-transparent dark:from-slate-900/30">
                 <div>
-                  <h2 className="text-base font-semibold text-ink">{lang === 'id' ? 'Daftar Kontak' : 'Contact List'}</h2>
-                  <p className="mt-1 text-sm text-ink/60">{lang === 'id' ? 'Cari berdasarkan nama atau nomor WhatsApp.' : 'Search by name or WhatsApp number.'}</p>
+                  <h2 className="text-base font-bold text-ink">{lang === 'id' ? 'Daftar Kontak' : 'Contact List'}</h2>
+                  <p className="mt-1 text-sm text-ink/50">{lang === 'id' ? 'Cari berdasarkan nama atau nomor WhatsApp.' : 'Search by name or WhatsApp number.'}</p>
                 </div>
                 <label className="flex h-10 w-full min-w-0 items-center gap-2 rounded-md border border-line px-3 text-sm text-ink/70 focus-within:border-accent sm:min-w-64 sm:w-auto">
                   <Search size={16} />
@@ -393,8 +393,8 @@ export default function ContactsPage() {
 
           {isWriteAllowed ? (
             <div className="flex flex-col gap-4">
-              <section className="rounded-md border border-line bg-white p-5 shadow-sm">
-                <h2 className="text-base font-semibold text-ink">{lang === 'id' ? 'Tambah Kontak' : 'Add Contact'}</h2>
+              <section className="rounded-xl border border-line bg-white p-5 shadow-sm transition-all duration-300 hover:shadow-md">
+                <h2 className="text-base font-bold text-ink">{lang === 'id' ? 'Tambah Kontak' : 'Add Contact'}</h2>
                 <form className="mt-4 flex flex-col gap-3" onSubmit={handleCreateContact}>
                   <label className="flex flex-col gap-2 text-sm font-medium text-ink">
                     {lang === 'id' ? 'Nomor WhatsApp' : 'WhatsApp Number'}
@@ -414,8 +414,8 @@ export default function ContactsPage() {
                 </form>
               </section>
 
-              <section className="rounded-md border border-line bg-white p-5 shadow-sm">
-                <h2 className="text-base font-semibold text-ink">{lang === 'id' ? 'Import CSV/XLSX' : 'Import CSV/XLSX'}</h2>
+              <section className="rounded-xl border border-line bg-white p-5 shadow-sm transition-all duration-300 hover:shadow-md">
+                <h2 className="text-base font-bold text-ink">{lang === 'id' ? 'Import CSV/XLSX' : 'Import CSV/XLSX'}</h2>
                 <p className="mt-1 text-sm text-ink/60">{lang === 'id' ? 'Kolom nomor dapat bernama phone, nomor, whatsapp, nohp, atau hp.' : 'Phone column can be named phone, number, whatsapp, nohp, or hp.'}</p>
                 <form className="mt-4 flex flex-col gap-3" onSubmit={handleImport}>
                   <div className="relative">
@@ -480,8 +480,8 @@ export default function ContactsPage() {
 
         <section className="grid gap-4 lg:grid-cols-[420px_1fr]">
           {isWriteAllowed ? (
-            <div className="rounded-md border border-line bg-white p-5 shadow-sm">
-              <h2 className="text-base font-semibold text-ink">{lang === 'id' ? 'Buat Segment' : 'Create Segment'}</h2>
+            <div className="rounded-xl border border-line bg-white p-5 shadow-sm transition-all duration-300 hover:shadow-md">
+              <h2 className="text-base font-bold text-ink">{lang === 'id' ? 'Buat Segment' : 'Create Segment'}</h2>
               <form className="mt-4 flex flex-col gap-3" onSubmit={handleCreateSegment}>
                 <label className="flex flex-col gap-2 text-sm font-medium text-ink">
                   {lang === 'id' ? 'Nama segment' : 'Segment name'}
@@ -525,9 +525,9 @@ export default function ContactsPage() {
             </div>
           )}
 
-          <div className="rounded-md border border-line bg-white shadow-sm">
-            <div className="border-b border-line px-5 py-4">
-              <h2 className="text-base font-semibold text-ink">Segments</h2>
+          <div className="rounded-xl border border-line bg-white shadow-sm overflow-hidden transition-all duration-300 hover:shadow-md">
+            <div className="border-b border-line px-5 py-4 bg-gradient-to-r from-slate-50/50 to-transparent dark:from-slate-900/30">
+              <h2 className="text-base font-bold text-ink">Segments</h2>
               <p className="mt-1 text-sm text-ink/60">{lang === 'id' ? 'Preview memastikan filter segment menghasilkan kontak yang tepat sebelum dipakai campaign.' : 'Preview ensures the segment filter matches the correct contacts before campaign execution.'}</p>
             </div>
             <div className="divide-y divide-line">

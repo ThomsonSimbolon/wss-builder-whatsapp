@@ -39,6 +39,22 @@ func (r *Repository) FindByID(id uint) (*Device, error) {
 	return &d, nil
 }
 
+// FindByIDInfo retrieves minimal device info for anti-ban calculations.
+func (r *Repository) FindByIDInfo(id uint) (*DeviceInfo, error) {
+	var d Device
+	if err := r.db.Select("id, daily_limit, connected_at, warmup_level, total_messages_sent").
+		First(&d, id).Error; err != nil {
+		return nil, fmt.Errorf("device.repository: find by id info: %w", err)
+	}
+	return &DeviceInfo{
+		ID:                d.ID,
+		DailyLimit:        d.DailyLimit,
+		ConnectedAt:       d.ConnectedAt,
+		WarmupLevel:       d.WarmupLevel,
+		TotalMessagesSent: d.TotalMessagesSent,
+	}, nil
+}
+
 // FindByJID retrieves a device by its WhatsApp JID.
 func (r *Repository) FindByJID(jid string) (*Device, error) {
 	var d Device
@@ -66,14 +82,40 @@ func (r *Repository) UpdateStatus(id uint, status string) error {
 }
 
 // UpdateJIDAndPhone sets the JID and phone number after a successful QR scan.
+// Also sets ConnectedAt for warmup tracking.
 func (r *Repository) UpdateJIDAndPhone(id uint, jid, phone, waMeowID string) error {
 	if err := r.db.Model(&Device{}).Where("id = ?", id).Updates(map[string]interface{}{
-		"jid":       jid,
-		"phone":     phone,
-		"wa_meow_id": waMeowID,
-		"status":    StatusConnected,
+		"jid":         jid,
+		"phone":       phone,
+		"wa_meow_id":  waMeowID,
+		"status":      StatusConnected,
+		"connected_at": gorm.Expr("NOW()"), // Set first connection time for warmup
 	}).Error; err != nil {
 		return fmt.Errorf("device.repository: update jid and phone: %w", err)
+	}
+	return nil
+}
+
+// IncrementMessageCount increments the total message counter for a device.
+func (r *Repository) IncrementMessageCount(id uint) error {
+	if err := r.db.Model(&Device{}).Where("id = ?", id).
+		UpdateColumn("total_messages_sent", gorm.Expr("total_messages_sent + ?", 1)).Error; err != nil {
+		return fmt.Errorf("device.repository: increment message count: %w", err)
+	}
+	return nil
+}
+
+// UpdateDailyLimit updates the daily limit for a device.
+func (r *Repository) UpdateDailyLimit(id uint, limit int) error {
+	if limit <= 0 {
+		limit = DefaultDailyLimit
+	}
+	if limit > MaxDailyLimit {
+		limit = MaxDailyLimit
+	}
+	if err := r.db.Model(&Device{}).Where("id = ?", id).
+		Update("daily_limit", limit).Error; err != nil {
+		return fmt.Errorf("device.repository: update daily limit: %w", err)
 	}
 	return nil
 }

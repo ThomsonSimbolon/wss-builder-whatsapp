@@ -1,0 +1,1 @@
+export { AntiBanWidget } from './AntiBanWidget';

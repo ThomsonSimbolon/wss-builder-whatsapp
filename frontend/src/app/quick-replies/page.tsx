@@ -114,17 +114,18 @@ export default function QuickRepliesPage() {
             <div className="flex flex-col gap-6">
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {quickReplies.length === 0 ? (
-                  <div className="col-span-full rounded-md border border-line bg-white py-8 text-center text-sm text-ink/45">
+                  <div className="col-span-full rounded-xl border border-line bg-white py-12 text-center text-sm text-ink/45 transition-all duration-300 hover:shadow-md">
                     {lang === 'id' ? 'Belum ada template balasan cepat.' : 'No quick reply templates available.'}
                   </div>
                 ) : (
                   quickReplies.map((qr, index) => (
-                    <div key={qr.id} className="flex flex-col justify-between rounded-md border border-line bg-white p-4 shadow-sm">
+                    <div key={qr.id} className="group relative overflow-hidden flex flex-col justify-between rounded-xl border border-line bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md hover:border-accent/40">
+                      <div className="absolute top-0 left-0 w-full h-[3px] bg-gradient-to-r from-accent/80 to-accent" />
                       <div>
-                        <div className="flex items-center justify-between gap-3 mb-2">
+                        <div className="flex items-center justify-between gap-3 mb-3">
                           <div className="flex items-center gap-2">
                             <span className="text-xs font-semibold text-ink/35">#{(page - 1) * 10 + index + 1}</span>
-                            <span className="rounded bg-sky-50 px-2 py-0.5 text-xs font-bold text-sky-700 border border-sky-100">
+                            <span className="rounded-full bg-accent/10 px-2.5 py-0.5 text-xs font-bold text-accent border border-accent/20 dark:border-accent/50">
                               /{qr.shortcut}
                             </span>
                           </div>
@@ -158,7 +159,7 @@ export default function QuickRepliesPage() {
                 )}
               </div>
 
-              <div className="rounded-md border border-line overflow-hidden shadow-sm">
+              <div className="rounded-xl border border-line overflow-hidden shadow-sm transition-all duration-300 hover:shadow-md">
                 <Pagination
                   page={page}
                   total={total}

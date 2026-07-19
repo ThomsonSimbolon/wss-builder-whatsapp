@@ -163,7 +163,7 @@ export default function SettingsPage() {
               }`}
             >
               <Settings size={15} className={activeTab === 'general' ? 'text-accent' : 'text-ink/45'} />
-              <span className="hidden xs:inline">{t.general}</span>
+              <span>{t.general}</span>
             </button>
             <button
               onClick={() => setActiveTab('users')}
@@ -174,7 +174,7 @@ export default function SettingsPage() {
               }`}
             >
               <Users size={15} className={activeTab === 'users' ? 'text-accent' : 'text-ink/45'} />
-              <span className="hidden xs:inline">{t.usersAndRoles}</span>
+              <span>{t.usersAndRoles}</span>
             </button>
             <button
               onClick={() => setActiveTab('api')}
@@ -185,7 +185,7 @@ export default function SettingsPage() {
               }`}
             >
               <Webhook size={15} className={activeTab === 'api' ? 'text-accent' : 'text-ink/45'} />
-              <span className="hidden xs:inline">{t.apiAndWebhook}</span>
+              <span>{t.apiAndWebhook}</span>
             </button>
             <button
               onClick={() => setActiveTab('audit')}
@@ -196,12 +196,12 @@ export default function SettingsPage() {
               }`}
             >
               <FileText size={15} className={activeTab === 'audit' ? 'text-accent' : 'text-ink/45'} />
-              <span className="hidden xs:inline">{t.auditLogs}</span>
+              <span>{t.auditLogs}</span>
             </button>
           </div>
 
           {/* TAB CONTENTS */}
-          <div className="bg-white rounded-lg border border-line shadow-sm p-4 sm:p-6 min-h-[400px]">
+          <div className="bg-white rounded-xl border border-line shadow-sm p-5 sm:p-6 min-h-[400px] transition-all duration-300 hover:shadow-md">
             {activeTab === 'general' && (
               <GeneralTab
                 t={t}
@@ -232,7 +232,7 @@ type TabProps = {
 
 function GeneralTab({ t, lang, onLangChange, theme, onThemeChange }: TabProps) {
   return (
-    <div className="max-w-xl flex flex-col gap-6">
+    <div className="w-full flex flex-col gap-6">
       <div className="flex flex-col gap-1.5">
         <label className="text-sm font-bold text-ink flex items-center gap-2">
           <Globe size={16} className="text-accent shrink-0" />
@@ -269,17 +269,17 @@ function GeneralTab({ t, lang, onLangChange, theme, onThemeChange }: TabProps) {
           {t.platformInfo}
         </h3>
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="rounded-lg border border-line bg-surface p-4 flex flex-col gap-1">
+          <div className="rounded-xl border border-line bg-surface/50 p-4 flex flex-col gap-1 transition-all duration-300 hover:border-accent/40">
             <span className="text-xs text-ink/50">{t.dbStatus}</span>
-            <span className="text-sm font-bold text-emerald-600 flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+            <span className="text-sm font-bold text-accent dark:text-accent/90 flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-accent animate-pulse shrink-0" />
               CONNECTED
             </span>
           </div>
-          <div className="rounded-lg border border-line bg-surface p-4 flex flex-col gap-1">
+          <div className="rounded-xl border border-line bg-surface/50 p-4 flex flex-col gap-1 transition-all duration-300 hover:border-accent/40">
             <span className="text-xs text-ink/50">{t.redisStatus}</span>
-            <span className="text-sm font-bold text-emerald-600 flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+            <span className="text-sm font-bold text-accent dark:text-accent/90 flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-accent animate-pulse shrink-0" />
               ACTIVE
             </span>
           </div>
@@ -318,8 +318,8 @@ function UsersTab({ t }: { t: typeof dict['id'] }) {
 
       <div className="grid gap-6 md:grid-cols-3">
         {/* Role Permissions Matrix Summary */}
-        <div className="md:col-span-1 rounded-lg border border-line bg-surface p-4 flex flex-col gap-4">
-          <h4 className="text-xs font-bold uppercase tracking-wider text-ink/60 flex items-center gap-1.5">
+        <div className="md:col-span-1 rounded-xl border border-line bg-surface/50 p-5 flex flex-col gap-4">
+          <h4 className="text-xs font-bold uppercase tracking-wider text-ink/65 flex items-center gap-1.5">
             <ShieldAlert size={14} className="text-warning shrink-0" />
             Hak Akses Peran (RBAC)
           </h4>
@@ -344,8 +344,8 @@ function UsersTab({ t }: { t: typeof dict['id'] }) {
         </div>
 
         {/* User Summary List */}
-        <div className="md:col-span-2 border border-line rounded-lg overflow-hidden flex flex-col">
-          <div className="bg-surface px-4 py-3 border-b border-line text-xs font-bold uppercase tracking-wider text-ink/60 flex justify-between">
+        <div className="md:col-span-2 border border-line rounded-xl overflow-hidden flex flex-col transition-all duration-300 hover:shadow-md">
+          <div className="bg-gradient-to-r from-slate-50/50 to-transparent dark:from-slate-900/30 px-4 py-3.5 border-b border-line text-xs font-bold uppercase tracking-wider text-ink/60 flex justify-between">
             <span>Staf Konsol Terdaftar</span>
             <span>Total: {total}</span>
           </div>
@@ -363,7 +363,7 @@ function UsersTab({ t }: { t: typeof dict['id'] }) {
                       ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
                       : u.role === 'marketing'
                         ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                        : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                        : 'bg-accent/10 text-accent border border-accent/20 dark:border-accent/40 dark:bg-accent/25 dark:text-accent/90'
                 }`}>
                   {u.role.toUpperCase()}
                 </span>
@@ -577,25 +577,25 @@ function ApiWebhookTab({ t }: { t: typeof dict['id'] }) {
         </h3>
 
         {/* Generate Form */}
-        <form onSubmit={handleGenerateKey} className="flex flex-col sm:flex-row gap-2 items-stretch">
-          <div className="flex-1 flex flex-col gap-1">
-            <label className="text-xs font-semibold text-ink/75">{t.apiKeyName}</label>
+        <form onSubmit={handleGenerateKey} className="flex flex-col gap-1.5">
+          <label className="text-xs font-semibold text-ink/75">{t.apiKeyName}</label>
+          <div className="flex flex-col sm:flex-row gap-2 items-center w-full">
             <input
               type="text"
               required
               placeholder="e.g. Integrasi CRM Prod"
               value={newKeyName}
               onChange={(e) => setNewKeyName(e.target.value)}
-              className="w-full rounded-md border border-line px-3 py-1.5 sm:py-2 text-sm focus:border-accent focus:outline-none"
+              className="flex-1 w-full rounded-md border border-line px-3 h-10 text-sm focus:border-accent focus:outline-none bg-white text-ink"
             />
+            <button
+              type="submit"
+              disabled={isCreatingKey}
+              className="w-full sm:w-auto h-10 rounded-md bg-accent px-4 text-xs sm:text-sm font-bold text-white hover:bg-accent/90 shadow disabled:opacity-50 flex items-center justify-center shrink-0 transition-all duration-200"
+            >
+              {t.generateKey}
+            </button>
           </div>
-          <button
-            type="submit"
-            disabled={isCreatingKey}
-            className="rounded-md bg-accent px-4 py-2 text-xs sm:text-sm font-bold text-white hover:bg-accent/90 shadow disabled:opacity-50 shrink-0 h-10 sm:h-auto flex items-center justify-center touch-manipulation"
-          >
-            {t.generateKey}
-          </button>
         </form>
 
         {/* Safe Copy block */}
@@ -626,8 +626,8 @@ function ApiWebhookTab({ t }: { t: typeof dict['id'] }) {
         )}
 
         {/* Existing Keys Table */}
-        <div className="border border-line rounded-lg overflow-hidden flex flex-col">
-          <div className="bg-surface px-4 py-2.5 border-b border-line text-xs font-bold uppercase tracking-wider text-ink/60">
+        <div className="border border-line rounded-xl overflow-hidden flex flex-col transition-all duration-300 hover:shadow-md">
+          <div className="bg-gradient-to-r from-slate-50/50 to-transparent dark:from-slate-900/30 px-4 py-3.5 border-b border-line text-xs font-bold uppercase tracking-wider text-ink/60">
             {t.activeKeys}
           </div>
           <div className="overflow-x-auto">
@@ -718,11 +718,11 @@ function AuditLogsTab({ t }: { t: typeof dict['id'] }) {
           </div>
         </div>
       ) : (
-        <div className="border border-line rounded-lg overflow-hidden flex flex-col justify-between shadow-xs bg-white">
+        <div className="border border-line rounded-xl overflow-hidden flex flex-col justify-between shadow-sm bg-white transition-all duration-300 hover:shadow-md">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-line bg-surface text-[10px] font-bold uppercase tracking-wider text-ink/60">
+                <tr className="border-b border-line bg-gradient-to-r from-slate-50/50 to-transparent dark:from-slate-900/30 text-[10px] font-bold uppercase tracking-wider text-ink/60">
                   <th className="px-4 py-3 w-[150px]">{t.timeColumn}</th>
                   <th className="px-4 py-3">{t.userColumn}</th>
                   <th className="px-4 py-3">{t.actionColumn}</th>

@@ -4,15 +4,21 @@ import (
 	"gorm.io/gorm"
 )
 
-// Notification type constants for MVP.
+// Notification type constants for MVP + Anti-Ban Protection.
 // These are the notification types sent to admin/CS users.
 const (
 	TypeDeviceLogout = "device_logout"
-	TypeQueueFailed  = "queue_failed"
-	TypeQRExpired    = "qr_expired"
-	// Phase 2: TypeTicketAssigned = "ticket_assigned"
-	// Phase 3: TypeFollowUpReminder = "follow_up_reminder"
-	// Phase 3: TypeCampaignCompleted = "campaign_completed"
+	TypeQueueFailed = "queue_failed"
+	TypeQRExpired   = "qr_expired"
+
+	// === ANTI-BAN NOTIFICATION TYPES (Fase 4) ===
+	TypeDailyLimitWarning = "daily_limit_warning" // 80% of daily limit reached
+	TypeDailyLimitReached = "daily_limit_reached"  // 100% of daily limit reached
+	TypeBanSignalDetected = "ban_signal_detected"  // WhatsApp ban signal detected
+	TypeHighFailedRatio   = "high_failed_ratio"    // Failed ratio exceeded threshold
+	TypeCampaignPaused    = "campaign_paused"      // Campaign auto-paused due to anti-ban
+	TypeCooldownActive    = "cooldown_active"       // Cooldown period active
+	// === END ANTI-BAN NOTIFICATION TYPES ===
 )
 
 // RefType indicates what entity a notification is about.

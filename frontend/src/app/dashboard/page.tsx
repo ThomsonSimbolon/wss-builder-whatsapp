@@ -1,8 +1,8 @@
 'use client';
 
-import { Activity, MessageSquare, Send, Smartphone, Users, Award, CheckCircle, XCircle, Trash2, FileText } from 'lucide-react';
-import { useState, FormEvent } from 'react';
-import { PageHeader } from '@/components/common/PageHeader';
+import { Activity, MessageSquare, Send, Smartphone, Users, Award, CheckCircle, XCircle, Trash2, FileText, ArrowRight, Zap, Info, Shield } from 'lucide-react';
+import { useState, FormEvent, useEffect } from 'react';
+import Link from 'next/link';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { RoleGate } from '@/components/common/RoleGate';
 import { Skeleton, CardSkeleton } from '@/components/common/Skeleton';
@@ -11,12 +11,41 @@ import { useGetDashboardStatsQuery } from '@/store/api/dashboardApi';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useGetHRDNotesQuery, useCreateHRDNoteMutation, useDeleteHRDNoteMutation, useGetTeamsQuery } from '@/store/api/teamApi';
 import { useGetUsersQuery } from '@/store/api/userApi';
+import { AntiBanWidget } from '@/components/antiban';
 
 export default function DashboardPage() {
   const user = useAppSelector((state) => state.auth.user);
   const { data: statsRes, isLoading, isError } = useGetDashboardStatsQuery();
   const stats = statsRes?.data;
   const { lang, t: trans } = useTranslation();
+
+  // Greeting integration
+  const [currentDate, setCurrentDate] = useState('');
+  const [greeting, setGreeting] = useState('');
+
+  useEffect(() => {
+    const hours = new Date().getHours();
+    let greet = '';
+    if (lang === 'id') {
+      if (hours < 11) greet = 'Selamat Pagi';
+      else if (hours < 15) greet = 'Selamat Siang';
+      else if (hours < 18) greet = 'Selamat Sore';
+      else greet = 'Selamat Malam';
+    } else {
+      if (hours < 12) greet = 'Good Morning';
+      else if (hours < 17) greet = 'Good Afternoon';
+      else greet = 'Good Evening';
+    }
+    setGreeting(greet);
+
+    const options: Intl.DateTimeFormatOptions = { 
+      weekday: 'long', 
+      year: 'numeric', 
+      month: 'long', 
+      day: 'numeric' 
+    };
+    setCurrentDate(new Date().toLocaleDateString(lang === 'id' ? 'id-ID' : 'en-US', options));
+  }, [lang]);
 
   // HRD Internal Notes integration
   const skipHrdQueries = user?.role !== 'hrd';
@@ -33,6 +62,7 @@ export default function DashboardPage() {
   const [noteContent, setNoteContent] = useState('');
   const [noteNotice, setNoteNotice] = useState<string | null>(null);
   const [noteError, setNoteError] = useState<string | null>(null);
+  const [hrdTab, setHrdTab] = useState<'monitoring' | 'roadmap'>('monitoring');
 
   async function handleCreateNote(e: FormEvent) {
     e.preventDefault();
@@ -85,19 +115,88 @@ export default function DashboardPage() {
     }
   }
 
+  // Sidebar components
+  const QuickActionsWidget = () => (
+    <div className="rounded-xl border border-line bg-white p-5 shadow-sm transition-all duration-300 hover:shadow-md">
+      <div className="flex items-center gap-2.5 border-b border-line/60 pb-3 mb-4">
+        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-sky-400 to-sky-600 text-white shadow-sm shadow-sky-100 dark:shadow-none">
+          <Zap size={18} />
+        </div>
+        <div>
+          <h3 className="font-bold text-ink">Akses Cepat</h3>
+          <p className="text-[11px] text-ink/50 leading-none mt-0.5">Tindakan operasional instan</p>
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-2.5">
+        <Link
+          href="/inbox"
+          className="group flex flex-col items-center justify-center rounded-lg border border-line/60 bg-slate-50/20 p-3.5 text-center transition-all hover:bg-slate-50 dark:hover:bg-slate-900/30 hover:border-sky-500/30 shadow-xs"
+        >
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-sky-400 to-sky-500 text-white mb-2 transition-transform group-hover:scale-110 shadow-sm shadow-sky-100 dark:shadow-none">
+            <MessageSquare size={18} />
+          </div>
+          <span className="text-[11px] font-bold text-ink/80 group-hover:text-sky-600 dark:group-hover:text-sky-400">Kotak Masuk</span>
+        </Link>
+        <Link
+          href="/campaigns"
+          className="group flex flex-col items-center justify-center rounded-lg border border-line/60 bg-slate-50/20 p-3.5 text-center transition-all hover:bg-slate-50 dark:hover:bg-slate-900/30 hover:border-purple-500/30 shadow-xs"
+        >
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-purple-400 to-purple-500 text-white mb-2 transition-transform group-hover:scale-110 shadow-sm shadow-purple-100 dark:shadow-none">
+            <Send size={18} />
+          </div>
+          <span className="text-[11px] font-bold text-ink/80 group-hover:text-purple-600 dark:group-hover:text-purple-400">Kampanye</span>
+        </Link>
+        <Link
+          href="/devices"
+          className="group flex flex-col items-center justify-center rounded-lg border border-line/60 bg-slate-50/20 p-3.5 text-center transition-all hover:bg-slate-50 dark:hover:bg-slate-900/30 hover:border-accent/30 shadow-xs"
+        >
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-accent/80 to-accent text-white mb-2 transition-transform group-hover:scale-110 shadow-sm shadow-accent/10 dark:shadow-none">
+            <Smartphone size={18} />
+          </div>
+          <span className="text-[11px] font-bold text-ink/80 group-hover:text-accent dark:group-hover:text-accent/80">Perangkat</span>
+        </Link>
+        <Link
+          href="/contacts"
+          className="group flex flex-col items-center justify-center rounded-lg border border-line/60 bg-slate-50/20 p-3.5 text-center transition-all hover:bg-slate-50 dark:hover:bg-slate-900/30 hover:border-teal-500/30 shadow-xs"
+        >
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-teal-400 to-teal-500 text-white mb-2 transition-transform group-hover:scale-110 shadow-sm shadow-teal-100 dark:shadow-none">
+            <Users size={18} />
+          </div>
+          <span className="text-[11px] font-bold text-ink/80 group-hover:text-teal-600 dark:group-hover:text-teal-400">Kontak</span>
+        </Link>
+      </div>
+    </div>
+  );
+
   return (
     <DashboardShell>
       <RoleGate>
         <div className="flex flex-col gap-6">
-          <PageHeader
-            eyebrow={user?.role ? user.role.toUpperCase() : 'USER'}
-            title={lang === 'id' ? 'Dashboard Utama' : 'Main Dashboard'}
-            description={
-              lang === 'id'
-                ? 'Pantau performa layanan WhatsApp, manajemen perangkat, dan produktivitas tim secara real-time.'
-                : 'Monitor WhatsApp service performance, device management, and team productivity in real-time.'
-            }
-          />
+          {/* Welcome Greeting Banner */}
+          <div className="relative overflow-hidden rounded-xl border border-line bg-white bg-gradient-to-r from-accent/5 via-transparent to-transparent p-6 shadow-sm">
+            <div className="absolute right-6 top-6 hidden lg:block text-accent/5">
+              <Activity size={90} strokeWidth={1} />
+            </div>
+            <div className="flex flex-col gap-1 max-w-3xl">
+              <span className="text-[10px] font-bold text-accent uppercase tracking-widest">
+                {user?.role ? user.role.toUpperCase() : 'USER'} CONSOLE
+              </span>
+              <h1 className="text-2xl font-bold text-ink sm:text-3xl tracking-tight">
+                {greeting ? `${greeting}, ${user?.name || 'User'}` : (lang === 'id' ? 'Selamat Datang!' : 'Welcome!')} 👋
+              </h1>
+              <p className="text-xs sm:text-sm text-ink/60 leading-relaxed mt-1">
+                {lang === 'id'
+                  ? 'Pantau performa layanan WhatsApp, manajemen perangkat, dan produktivitas tim secara real-time.'
+                  : 'Monitor WhatsApp service performance, device management, and team productivity in real-time.'}
+              </p>
+              {currentDate && (
+                <div className="mt-4 flex items-center gap-2 text-xs font-semibold text-ink/60 bg-slate-50/50 w-fit px-3.5 py-1.5 rounded-lg border border-line/40">
+                  <span className="h-2 w-2 rounded-full bg-accent animate-pulse" />
+                  {currentDate}
+                </div>
+              )}
+            </div>
+          </div>
 
           {isLoading && (
             <div className="flex flex-col gap-6">
@@ -143,7 +242,7 @@ export default function DashboardPage() {
           )}
 
           {isError && (
-            <div className="rounded-md border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-700">
+            <div className="rounded-xl border border-red-200 bg-red-50 dark:bg-red-950/20 dark:border-red-900/50 px-5 py-4 text-sm text-red-700 dark:text-red-400">
               {lang === 'id'
                 ? 'Gagal memuat statistik. Pastikan server backend Anda online.'
                 : 'Failed to load dashboard statistics. Make sure the backend server is online.'}
@@ -154,428 +253,627 @@ export default function DashboardPage() {
             <>
               {/* ─── CASE: ADMIN / CS ───────────────────────────────────────────── */}
               {(user?.role === 'admin' || user?.role === 'cs') && (
-                <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                  <div className="rounded-md border border-line bg-white p-4 shadow-sm">
-                    <div className="flex items-center justify-between gap-3">
-                      <div>
-                        <p className="text-sm text-ink/60">
-                          {lang === 'id' ? 'Device Aktif' : 'Active Devices'}
-                        </p>
-                        <p className="mt-2 text-2xl font-semibold text-ink">{stats.activeDevices}</p>
+                <>
+                  <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    <Link
+                      href="/devices"
+                      className="group relative overflow-hidden rounded-xl border border-line bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md hover:border-accent/40"
+                    >
+                      <div className="absolute top-0 left-0 w-full h-[4px] bg-gradient-to-r from-accent/80 to-accent" />
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400">
+                            {lang === 'id' ? 'Device Aktif' : 'Active Devices'}
+                          </p>
+                          <p className="mt-2 text-3xl font-extrabold tracking-tight text-ink">{stats.activeDevices}</p>
+                          <p className="mt-1.5 text-xs font-semibold text-ink/60">
+                            {lang === 'id' ? 'Perangkat WhatsApp terhubung' : 'Connected WhatsApp devices'}
+                          </p>
+                        </div>
+                        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-accent/80 to-accent text-white shadow-md shadow-accent/10 dark:shadow-none transition-all duration-300 group-hover:scale-110">
+                          <Smartphone size={22} />
+                        </div>
                       </div>
-                      <div className="flex h-10 w-10 items-center justify-center rounded-md bg-emerald-50 text-emerald-600">
-                        <Smartphone size={20} />
+                      <div className="mt-4 flex items-center gap-1 text-[11px] font-bold text-accent transition-all duration-200 group-hover:text-accent/80">
+                        <span>{lang === 'id' ? 'Lihat Perangkat' : 'View Devices'}</span>
+                        <ArrowRight size={11} className="transition-transform group-hover:translate-x-1" />
                       </div>
-                    </div>
-                  </div>
+                    </Link>
 
-                  <div className="rounded-md border border-line bg-white p-4 shadow-sm">
-                    <div className="flex items-center justify-between gap-3">
-                      <div>
-                        <p className="text-sm text-ink/60">
-                          {lang === 'id' ? 'Total Kontak' : 'Total Contacts'}
-                        </p>
-                        <p className="mt-2 text-2xl font-semibold text-ink">{stats.totalContacts}</p>
+                    <Link
+                      href="/contacts"
+                      className="group relative overflow-hidden rounded-xl border border-line bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md hover:border-accent/40"
+                    >
+                      <div className="absolute top-0 left-0 w-full h-[4px] bg-gradient-to-r from-teal-400 to-teal-500" />
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400">
+                            {lang === 'id' ? 'Total Kontak' : 'Total Contacts'}
+                          </p>
+                          <p className="mt-2 text-3xl font-extrabold tracking-tight text-ink">{stats.totalContacts}</p>
+                          <p className="mt-1.5 text-xs font-semibold text-ink/60">
+                            {lang === 'id' ? 'Kontak terdaftar di CRM' : 'Registered CRM contacts'}
+                          </p>
+                        </div>
+                        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-teal-400 to-teal-600 text-white shadow-md shadow-teal-100 dark:shadow-none transition-all duration-300 group-hover:scale-110">
+                          <Users size={22} />
+                        </div>
                       </div>
-                      <div className="flex h-10 w-10 items-center justify-center rounded-md bg-accent/10 text-accent">
-                        <Users size={20} />
+                      <div className="mt-4 flex items-center gap-1 text-[11px] font-bold text-accent transition-all duration-200 group-hover:text-accent/80">
+                        <span>{lang === 'id' ? 'Lihat Kontak' : 'View Contacts'}</span>
+                        <ArrowRight size={11} className="transition-transform group-hover:translate-x-1" />
                       </div>
-                    </div>
-                  </div>
+                    </Link>
 
-                  <div className="rounded-md border border-line bg-white p-4 shadow-sm">
-                    <div className="flex items-center justify-between gap-3">
-                      <div>
-                        <p className="text-sm text-ink/60">
-                          {lang === 'id' ? 'Pesan Hari Ini' : 'Messages Today'}
-                        </p>
-                        <p className="mt-2 text-2xl font-semibold text-ink">{stats.todayMessages}</p>
+                    <Link
+                      href="/inbox"
+                      className="group relative overflow-hidden rounded-xl border border-line bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md hover:border-sky-500/40"
+                    >
+                      <div className="absolute top-0 left-0 w-full h-[4px] bg-gradient-to-r from-sky-400 to-sky-500" />
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400">
+                            {lang === 'id' ? 'Pesan Hari Ini' : 'Messages Today'}
+                          </p>
+                          <p className="mt-2 text-3xl font-extrabold tracking-tight text-ink">{stats.todayMessages}</p>
+                          <p className="mt-1.5 text-xs font-semibold text-ink/60">
+                            {lang === 'id' ? 'Volume lalu lintas pesan' : 'Message traffic volume'}
+                          </p>
+                        </div>
+                        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-sky-400 to-sky-600 text-white shadow-md shadow-sky-100 dark:shadow-none transition-all duration-300 group-hover:scale-110">
+                          <MessageSquare size={22} />
+                        </div>
                       </div>
-                      <div className="flex h-10 w-10 items-center justify-center rounded-md bg-blue-50 text-blue-600">
-                        <MessageSquare size={20} />
+                      <div className="mt-4 flex items-center gap-1 text-[11px] font-bold text-accent transition-all duration-200 group-hover:text-accent/80">
+                        <span>{lang === 'id' ? 'Buka Inbox' : 'Open Inbox'}</span>
+                        <ArrowRight size={11} className="transition-transform group-hover:translate-x-1" />
                       </div>
-                    </div>
-                  </div>
+                    </Link>
 
-                  <div className="rounded-md border border-line bg-white p-4 shadow-sm">
-                    <div className="flex items-center justify-between gap-3">
-                      <div>
-                        <p className="text-sm text-ink/60">
-                          {lang === 'id' ? 'Campaign Aktif' : 'Active Campaigns'}
-                        </p>
-                        <p className="mt-2 text-2xl font-semibold text-ink">{stats.runningCampaigns}</p>
+                    <Link
+                      href="/campaigns"
+                      className="group relative overflow-hidden rounded-xl border border-line bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md hover:border-purple-500/40"
+                    >
+                      <div className="absolute top-0 left-0 w-full h-[4px] bg-gradient-to-r from-purple-400 to-purple-500" />
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400">
+                            {lang === 'id' ? 'Campaign Aktif' : 'Active Campaigns'}
+                          </p>
+                          <p className="mt-2 text-3xl font-extrabold tracking-tight text-ink">{stats.runningCampaigns}</p>
+                          <p className="mt-1.5 text-xs font-semibold text-ink/60">
+                            {lang === 'id' ? 'Kampanye blast berjalan' : 'Running blast campaigns'}
+                          </p>
+                        </div>
+                        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-purple-400 to-purple-600 text-white shadow-md shadow-purple-100 dark:shadow-none transition-all duration-300 group-hover:scale-110">
+                          <Send size={22} />
+                        </div>
                       </div>
-                      <div className="flex h-10 w-10 items-center justify-center rounded-md bg-purple-50 text-purple-600">
-                        <Send size={20} />
+                      <div className="mt-4 flex items-center gap-1 text-[11px] font-bold text-accent transition-all duration-200 group-hover:text-accent/80">
+                        <span>{lang === 'id' ? 'Lihat Kampanye' : 'View Campaigns'}</span>
+                        <ArrowRight size={11} className="transition-transform group-hover:translate-x-1" />
                       </div>
+                    </Link>
+                  </section>
+
+                  {/* 2-Column Section for AntiBan and Sidebars */}
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div className="lg:col-span-2">
+                      <AntiBanWidget />
+                    </div>
+                    <div className="lg:col-span-1 flex flex-col gap-6">
+                      <QuickActionsWidget />
                     </div>
                   </div>
-                </section>
+                </>
               )}
 
               {/* ─── CASE: MARKETING ───────────────────────────────────────────── */}
               {user?.role === 'marketing' && (
-                <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                  <div className="rounded-md border border-line bg-white p-4 shadow-sm">
-                    <div className="flex items-center justify-between gap-3">
-                      <div>
-                        <p className="text-sm text-ink/60">
-                          {lang === 'id' ? 'Total Kontak (CRM)' : 'Total CRM Contacts'}
-                        </p>
-                        <p className="mt-2 text-2xl font-semibold text-ink">{stats.totalContacts}</p>
+                <>
+                  <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                    <Link
+                      href="/contacts"
+                      className="group relative overflow-hidden rounded-xl border border-line bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md hover:border-accent/40"
+                    >
+                      <div className="absolute top-0 left-0 w-full h-[4px] bg-gradient-to-r from-accent/80 to-accent" />
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400">
+                            {lang === 'id' ? 'Total Kontak (CRM)' : 'Total CRM Contacts'}
+                          </p>
+                          <p className="mt-2 text-3xl font-extrabold tracking-tight text-ink">{stats.totalContacts}</p>
+                          <p className="mt-1.5 text-xs font-semibold text-ink/60">
+                            {lang === 'id' ? 'Jumlah basis data kontak' : 'Total contact databases'}
+                          </p>
+                        </div>
+                        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-accent/80 to-accent text-white shadow-md shadow-accent/10 dark:shadow-none transition-all duration-300 group-hover:scale-110">
+                          <Users size={22} />
+                        </div>
                       </div>
-                      <div className="flex h-10 w-10 items-center justify-center rounded-md bg-emerald-50 text-emerald-600">
-                        <Users size={20} />
+                      <div className="mt-4 flex items-center gap-1 text-[11px] font-bold text-accent transition-all duration-200 group-hover:text-accent/80">
+                        <span>{lang === 'id' ? 'Lihat CRM' : 'View CRM'}</span>
+                        <ArrowRight size={11} className="transition-transform group-hover:translate-x-1" />
                       </div>
-                    </div>
-                  </div>
+                    </Link>
 
-                  <div className="rounded-md border border-line bg-white p-4 shadow-sm">
-                    <div className="flex items-center justify-between gap-3">
-                      <div>
-                        <p className="text-sm text-ink/60">
-                          {lang === 'id' ? 'Template Pesan' : 'Message Templates'}
-                        </p>
-                        <p className="mt-2 text-2xl font-semibold text-ink">{stats.totalTemplates}</p>
+                    <Link
+                      href="/templates"
+                      className="group relative overflow-hidden rounded-xl border border-line bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md hover:border-amber-500/40"
+                    >
+                      <div className="absolute top-0 left-0 w-full h-[4px] bg-gradient-to-r from-amber-400 to-amber-500" />
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400">
+                            {lang === 'id' ? 'Template Pesan' : 'Message Templates'}
+                          </p>
+                          <p className="mt-2 text-3xl font-extrabold tracking-tight text-ink">{stats.totalTemplates}</p>
+                          <p className="mt-1.5 text-xs font-semibold text-ink/60">
+                            {lang === 'id' ? 'Template pesan yang siap pakai' : 'Ready-to-use message templates'}
+                          </p>
+                        </div>
+                        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 text-white shadow-md shadow-amber-100 dark:shadow-none transition-all duration-300 group-hover:scale-110">
+                          <Award size={22} />
+                        </div>
                       </div>
-                      <div className="flex h-10 w-10 items-center justify-center rounded-md bg-accent/10 text-accent">
-                        <Award size={20} />
+                      <div className="mt-4 flex items-center gap-1 text-[11px] font-bold text-accent transition-all duration-200 group-hover:text-accent/80">
+                        <span>{lang === 'id' ? 'Lihat Template' : 'View Templates'}</span>
+                        <ArrowRight size={11} className="transition-transform group-hover:translate-x-1" />
                       </div>
-                    </div>
-                  </div>
+                    </Link>
 
-                  <div className="rounded-md border border-line bg-white p-4 shadow-sm">
-                    <div className="flex items-center justify-between gap-3">
-                      <div>
-                        <p className="text-sm text-ink/60">
-                          {lang === 'id' ? 'Pesan Terkirim Manual' : 'Manual Messages Sent'}
-                        </p>
-                        <p className="mt-2 text-2xl font-semibold text-ink">{stats.totalManualMessagesSent}</p>
+                    <Link
+                      href="/campaigns"
+                      className="group relative overflow-hidden rounded-xl border border-line bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md hover:border-purple-500/40"
+                    >
+                      <div className="absolute top-0 left-0 w-full h-[4px] bg-gradient-to-r from-purple-400 to-purple-500" />
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400">
+                            {lang === 'id' ? 'Pesan Terkirim Manual' : 'Manual Messages Sent'}
+                          </p>
+                          <p className="mt-2 text-3xl font-extrabold tracking-tight text-ink">{stats.totalManualMessagesSent}</p>
+                          <p className="mt-1.5 text-xs font-semibold text-ink/60">
+                            {lang === 'id' ? 'Jumlah kiriman pesan manual' : 'Messages sent manually'}
+                          </p>
+                        </div>
+                        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-purple-400 to-purple-600 text-white shadow-md shadow-purple-100 dark:shadow-none transition-all duration-300 group-hover:scale-110">
+                          <Send size={22} />
+                        </div>
                       </div>
-                      <div className="flex h-10 w-10 items-center justify-center rounded-md bg-purple-50 text-purple-600">
-                        <Send size={20} />
+                      <div className="mt-4 flex items-center gap-1 text-[11px] font-bold text-accent transition-all duration-200 group-hover:text-accent/80">
+                        <span>{lang === 'id' ? 'Lihat Kampanye' : 'View Campaigns'}</span>
+                        <ArrowRight size={11} className="transition-transform group-hover:translate-x-1" />
+                      </div>
+                    </Link>
+                  </section>
+
+                  {/* 2-Column Section for Marketing details and Sidebars */}
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div className="lg:col-span-2">
+                      <div className="rounded-xl border border-line bg-white p-6 shadow-sm transition-all duration-300 hover:shadow-md">
+                        <div className="flex items-center gap-3 border-b border-line/60 pb-3.5 mb-4">
+                          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent/10 text-accent">
+                            <Activity size={20} />
+                          </div>
+                          <div>
+                            <h3 className="font-bold text-ink text-base">
+                              {lang === 'id' ? 'Selamat Bekerja, Tim Marketing!' : 'Have a Great Work, Marketing Team!'}
+                            </h3>
+                            <p className="text-xs text-ink/50 leading-none mt-0.5">Operasional CRM & Kampanye Blast</p>
+                          </div>
+                        </div>
+                        <p className="text-xs sm:text-sm text-ink/70 leading-relaxed">
+                          {lang === 'id' 
+                            ? 'Gunakan menu navigasi untuk mengelola Kampanye Blast baru, mengunggah kontak pelanggan secara massal, atau memantau keefektifan Template Pesan yang siap digunakan oleh tim CS.'
+                            : 'Use the navigation menu to manage new Blast Campaigns, upload customer contacts in bulk, or monitor the effectiveness of Message Templates ready for the CS team.'}
+                        </p>
+                        <div className="mt-6 flex flex-wrap gap-3">
+                          <Link
+                            href="/campaigns"
+                            className="flex items-center gap-2 rounded-lg bg-accent px-4 py-2 text-xs font-bold text-white hover:bg-accent/90 transition-colors shadow-sm"
+                          >
+                            <Send size={14} />
+                            {lang === 'id' ? 'Buat Kampanye Blast' : 'Create Blast Campaign'}
+                          </Link>
+                          <Link
+                            href="/contacts"
+                            className="flex items-center gap-2 rounded-lg border border-line bg-white px-4 py-2 text-xs font-bold text-ink/80 hover:bg-slate-50 transition-colors"
+                          >
+                            <Users size={14} />
+                            {lang === 'id' ? 'Kelola Database Kontak' : 'Manage Contact Database'}
+                          </Link>
+                        </div>
                       </div>
                     </div>
+                    <div className="lg:col-span-1 flex flex-col gap-6">
+                      <QuickActionsWidget />
+                    </div>
                   </div>
-                </section>
+                </>
               )}
 
               {/* ─── CASE: HRD (TEAM ACTIVITY OVERVIEW) ────────────────────────── */}
               {user?.role === 'hrd' && (
-                <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-
-                  {/* Left block - Tables & lists */}
-                  <div className="flex flex-col gap-6 lg:col-span-2">
-                    
-                    {/* CS SLA average response time table */}
-                    <div className="rounded-md border border-line bg-white shadow-sm">
-                      <div className="border-b border-line px-5 py-4">
-                        <h2 className="text-base font-semibold text-ink">
-                          {lang === 'id' ? 'Kecepatan Respons Agen CS (SLA)' : 'CS Agent Response Speed (SLA)'}
-                        </h2>
-                        <p className="text-xs text-ink/60">
-                          {lang === 'id'
-                            ? 'Rata-rata waktu respons sejak pesan pelanggan masuk pertama kali.'
-                            : 'Average response time since client first messaged.'}
-                        </p>
-                      </div>
-                      <div className="divide-y divide-line">
-                        {(stats.csResponseTimes ?? []).length === 0 ? (
-                          <div className="px-5 py-6 text-sm text-ink/45 text-center">
-                            {lang === 'id' ? 'Belum ada data SLA CS yang terekam.' : 'No CS SLA records registered.'}
-                          </div>
-                        ) : (
-                          (stats.csResponseTimes ?? []).map((cs) => (
-                            <div key={cs.csName} className="flex items-center justify-between px-5 py-3.5">
-                              <span className="text-xs sm:text-sm font-semibold text-ink">{cs.csName}</span>
-                              <span className={`rounded-full px-2 sm:px-3 py-0.5 sm:py-1 text-[10px] sm:text-xs font-bold ${
-                                cs.avgResponseTimeSeconds < 60
-                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                  : cs.avgResponseTimeSeconds < 300
-                                    ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                                    : 'bg-red-50 text-red-700 border border-red-200'
-                              }`}>
-                                {cs.avgResponseTimeSeconds.toFixed(1)} {lang === 'id' ? 'detik' : 'seconds'}
-                              </span>
-                            </div>
-                          ))
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Marketing productivity stats table */}
-                    <div className="rounded-md border border-line bg-white shadow-sm">
-                      <div className="border-b border-line px-5 py-4">
-                        <h2 className="text-base font-semibold text-ink">
-                          {lang === 'id' ? 'Produktivitas Tim Marketing' : 'Marketing Team Productivity'}
-                        </h2>
-                        <p className="text-xs text-ink/60">
-                          {lang === 'id'
-                            ? 'Jumlah kontak yang dibuat/diimpor dan pesan manual yang dikirim.'
-                            : 'Number of contacts created/imported and manual messages sent.'}
-                        </p>
-                      </div>
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-left text-sm">
-                          <thead>
-                            <tr className="border-b border-line bg-surface text-xs font-semibold uppercase tracking-wider text-ink/60">
-                              <th className="px-5 py-3">{lang === 'id' ? 'Nama Marketing' : 'Marketing Name'}</th>
-                              <th className="px-5 py-3 text-center">{lang === 'id' ? 'Kontak Diinput' : 'Contacts Created'}</th>
-                              <th className="px-5 py-3 text-center">{lang === 'id' ? 'Pesan Manual' : 'Manual Messages'}</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-line">
-                            {(stats.marketingActivities ?? []).length === 0 ? (
-                              <tr>
-                                <td colSpan={3} className="px-5 py-6 text-center text-sm text-ink/45">
-                                  {lang === 'id' ? 'Tidak ada staf marketing aktif.' : 'No active marketing staff found.'}
-                                </td>
-                              </tr>
-                            ) : (
-                              (stats.marketingActivities ?? []).map((m) => (
-                                <tr key={m.marketingName} className="hover:bg-slate-50/50">
-                                  <td className="px-5 py-3.5 font-semibold text-ink">{m.marketingName}</td>
-                                  <td className="px-5 py-3.5 text-center text-emerald-700 font-bold">{m.contactsCreated}</td>
-                                  <td className="px-5 py-3.5 text-center text-purple-700 font-bold">{m.messagesSent}</td>
-                                </tr>
-                              ))
-                            )}
-                          </tbody>
-                        </table>
-                      </div>
-                    </div>
+                <div className="flex flex-col gap-6">
+                  {/* Tabs Navigation */}
+                  <div className="flex border-b border-line">
+                    <button
+                      onClick={() => setHrdTab('monitoring')}
+                      className={`flex items-center gap-2 px-5 py-3 text-sm font-semibold transition-all border-b-2 whitespace-nowrap -mb-px ${
+                        hrdTab === 'monitoring'
+                          ? 'border-accent text-accent font-bold'
+                          : 'border-transparent text-ink/50 hover:text-ink hover:bg-slate-50/50'
+                      }`}
+                    >
+                      <Activity size={16} />
+                      {lang === 'id' ? 'Aktivitas & Performa' : 'Activity & Performance'}
+                    </button>
+                    <button
+                      onClick={() => setHrdTab('roadmap')}
+                      className={`flex items-center gap-2 px-5 py-3 text-sm font-semibold transition-all border-b-2 whitespace-nowrap -mb-px ${
+                        hrdTab === 'roadmap'
+                          ? 'border-accent text-accent font-bold'
+                          : 'border-transparent text-ink/50 hover:text-ink hover:bg-slate-50/50'
+                      }`}
+                    >
+                      <Award size={16} />
+                      {lang === 'id' ? 'Status Implementasi' : 'Implementation Status'}
+                    </button>
                   </div>
 
-                  {/* Right block - Devices, Daily timeline, and HRD notes */}
-                  <div className="flex flex-col gap-6">
-                    {/* Device connectivity status */}
-                    <div className="rounded-md border border-line bg-white shadow-sm">
-                      <div className="border-b border-line px-5 py-4">
-                        <h2 className="text-base font-semibold text-ink">
-                          {lang === 'id' ? 'Status Koneksi Device WhatsApp' : 'WhatsApp Device Connectivity Status'}
-                        </h2>
-                        <p className="text-xs text-ink/60">
-                          {lang === 'id' ? 'Status tautan koneksi perangkat pengirim.' : 'Link connection status of sending devices.'}
-                        </p>
-                      </div>
-                      <div className="overflow-x-auto divide-y divide-line">
-                        {(stats.deviceStatuses ?? []).length === 0 ? (
-                          <div className="px-5 py-6 text-sm text-ink/45 text-center">
-                            {lang === 'id' ? 'Tidak ada device terdaftar.' : 'No registered devices found.'}
+                  {hrdTab === 'monitoring' && (
+                    <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+                      {/* Left block - Tables & lists */}
+                      <div className="flex flex-col gap-6 lg:col-span-2">
+                        
+                        {/* CS SLA average response time table */}
+                        <div className="rounded-xl border border-line bg-white shadow-sm overflow-hidden transition-all duration-300 hover:shadow-md">
+                          <div className="border-b border-line px-5 py-4 bg-gradient-to-r from-slate-50/50 to-transparent dark:from-slate-900/30">
+                            <h2 className="text-base font-bold text-ink">
+                              {lang === 'id' ? 'Kecepatan Respons Agen CS (SLA)' : 'CS Agent Response Speed (SLA)'}
+                            </h2>
+                            <p className="text-xs text-ink/50 mt-1">
+                              {lang === 'id'
+                                ? 'Rata-rata waktu respons sejak pesan pelanggan masuk pertama kali.'
+                                : 'Average response time since client first messaged.'}
+                            </p>
                           </div>
-                        ) : (
-                          (stats.deviceStatuses ?? []).map((dev) => (
-                            <div key={dev.deviceName} className="flex items-center justify-between px-5 py-3.5">
-                              <div>
-                                <p className="text-xs sm:text-sm font-semibold text-ink">{dev.deviceName}</p>
-                                <p className="text-[10px] sm:text-xs text-ink/60">{dev.phone || (lang === 'id' ? 'Tanpa nomor' : 'No phone number')}</p>
+                          <div className="divide-y divide-line/60">
+                            {(stats.csResponseTimes ?? []).length === 0 ? (
+                              <div className="px-5 py-8 text-sm text-ink/45 text-center flex flex-col items-center justify-center">
+                                <Info className="h-7 w-7 text-ink/30 mb-2" />
+                                {lang === 'id' ? 'Belum ada data SLA CS yang terekam.' : 'No CS SLA records registered.'}
                               </div>
-                              <span className={`flex items-center gap-1 sm:gap-1.5 rounded-full px-2 sm:px-2.5 py-0.5 sm:py-1 text-[10px] sm:text-xs font-bold ${
-                                dev.isConnected
-                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                  : 'bg-red-50 text-red-700 border border-red-200'
-                              }`}>
-                                {dev.isConnected ? (
-                                  <>
-                                    <CheckCircle size={12} className="text-emerald-600" /> {lang === 'id' ? 'Tersambung' : 'Connected'}
-                                  </>
-                                ) : (
-                                  <>
-                                    <XCircle size={12} className="text-red-600" /> Offline
-                                  </>
-                                )}
-                              </span>
-                            </div>
-                          ))
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Daily activity message counts */}
-                    <div className="rounded-md border border-line bg-white shadow-sm">
-                      <div className="border-b border-line px-5 py-4">
-                        <h2 className="text-base font-semibold text-ink">
-                          {lang === 'id' ? 'Volume Pesan Tim (7 Hari Terakhir)' : 'Team Message Volume (Last 7 Days)'}
-                        </h2>
-                        <p className="text-xs text-ink/60">
-                          {lang === 'id' ? 'Volume harian pesan masuk dan keluar secara agregat.' : 'Aggregate daily volume of inbound and outbound messages.'}
-                        </p>
-                      </div>
-                      <div className="flex flex-col gap-3 px-5 py-4">
-                        {(stats.dailyMessageActivity ?? []).map((day) => (
-                          <div key={day.date} className="flex flex-col gap-1">
-                            <div className="flex items-center justify-between text-xs text-ink/70">
-                              <span className="font-semibold">{day.date}</span>
-                              <span>In: {day.inbound} | Out: {day.outbound}</span>
-                            </div>
-                            <div className="flex h-2.5 overflow-hidden rounded-full bg-slate-100">
-                              <div 
-                                className="bg-sky-500 transition-all duration-300"
-                                style={{ width: `${(day.inbound + day.outbound) > 0 ? (day.inbound / (day.inbound + day.outbound)) * 100 : 0}%` }}
-                              />
-                              <div 
-                                className="bg-violet-500 transition-all duration-300" 
-                                style={{ width: `${(day.inbound + day.outbound) > 0 ? (day.outbound / (day.inbound + day.outbound)) * 100 : 0}%` }}
-                              />
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* HRD Internal Notes Widget */}
-                    <div className="rounded-md border border-line bg-white shadow-sm flex flex-col w-full">
-                      <div className="border-b border-line px-3 sm:px-5 py-3 sm:py-4">
-                        <h2 className="text-sm sm:text-base font-semibold text-ink">
-                          {trans('hrdNoteTitle')}
-                        </h2>
-                        <p className="text-[10px] sm:text-xs text-ink/60 mt-0.5">
-                          {trans('hrdNoteDesc')}
-                        </p>
-                      </div>
-
-                      {/* Notes list */}
-                      <div className="divide-y divide-line max-h-64 overflow-y-auto bg-slate-50/30 p-2 sm:p-4 flex flex-col gap-3">
-                        {noteNotice ? <div className="rounded-md border border-green-200 bg-green-50 px-3 py-1.5 text-xs text-green-700">{noteNotice}</div> : null}
-                        {noteError ? <div className="rounded-md border border-red-200 bg-red-50 px-3 py-1.5 text-xs text-red-700">{noteError}</div> : null}
-
-                        {(!notesRes?.data || notesRes.data.length === 0) ? (
-                          <div className="p-4 text-center text-xs text-ink/45">
-                            {trans('hrdNoteEmpty')}
-                          </div>
-                        ) : (
-                          notesRes.data.map((note) => {
-                            const teamName = note.target_type === 'team' ? (teamsRes?.data?.find(t => t.id === note.target_team_id)?.name) : null;
-                            const userName = note.target_type === 'user' ? (usersRes?.data?.find(u => u.id === note.target_user_id)?.name) : null;
-                            return (
-                              <div key={note.id} className="rounded-lg border border-line bg-white p-3 shadow-xs flex justify-between gap-3 items-start">
-                                <div className="flex-1 min-w-0">
-                                  <div className="flex items-center gap-1.5 flex-wrap">
-                                    <span className="rounded bg-accent/10 px-1.5 py-0.5 text-[9px] font-bold uppercase text-accent tracking-wider">
-                                      {note.target_type === 'team' ? (lang === 'id' ? 'Tim' : 'Team') : (lang === 'id' ? 'Staf' : 'Staff')}
-                                    </span>
-                                    <span className="text-xs font-semibold text-ink/80 truncate">
-                                      {note.target_type === 'team' ? (teamName || 'Tim ' + note.target_team_id) : (userName || 'Staf ' + note.target_user_id)}
-                                    </span>
-                                  </div>
-                                  <p className="mt-1.5 text-xs text-ink/80 whitespace-pre-wrap leading-relaxed">
-                                    {note.content}
-                                  </p>
-                                  <span className="mt-1.5 inline-block text-[10px] text-ink/40 font-mono">
-                                    {new Date(note.createdAt).toLocaleDateString()}
+                            ) : (
+                              (stats.csResponseTimes ?? []).map((cs) => (
+                                <div key={cs.csName} className="flex items-center justify-between px-5 py-3.5 hover:bg-slate-50/50 transition-colors">
+                                  <span className="text-xs sm:text-sm font-semibold text-ink/80">{cs.csName}</span>
+                                  <span className={`rounded-full px-2.5 py-0.5 text-[10px] sm:text-xs font-bold border transition-all duration-300 ${
+                                    cs.avgResponseTimeSeconds < 60
+                                      ? 'bg-accent/10 dark:bg-accent/20 text-accent dark:text-accent/90 border-accent/20 dark:border-accent/50'
+                                      : cs.avgResponseTimeSeconds < 300
+                                        ? 'bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-900/50'
+                                        : 'bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-400 border-red-200 dark:border-red-900/50'
+                                  }`}>
+                                    {cs.avgResponseTimeSeconds.toFixed(1)} {lang === 'id' ? 'detik' : 'seconds'}
                                   </span>
                                 </div>
-                                <button
-                                  type="button"
-                                  onClick={() => handleDeleteNote(note.id)}
-                                  className="rounded p-1 text-ink/40 hover:bg-red-50 hover:text-red-600 transition-colors"
-                                  title={lang === 'id' ? 'Hapus Catatan' : 'Delete Note'}
-                                >
-                                  <Trash2 size={13} />
-                                </button>
-                              </div>
-                            );
-                          })
-                        )}
-                      </div>
-
-                      {/* Add new note form */}
-                      <form onSubmit={handleCreateNote} className="border-t border-line p-2 sm:p-4 flex flex-col gap-3 bg-white">
-                        <div className="flex gap-2">
-                          <label className="flex-1 flex items-center gap-1.5 cursor-pointer text-xs text-ink/75 font-semibold">
-                            <input 
-                              type="radio" 
-                              name="noteTargetType" 
-                              checked={noteTargetType === 'team'} 
-                              onChange={() => { setNoteTargetType('team'); setNoteTargetTeamID(''); }}
-                            />
-                            {trans('hrdNoteFormTypeTeam')}
-                          </label>
-                          <label className="flex-1 flex items-center gap-1.5 cursor-pointer text-xs text-ink/75 font-semibold">
-                            <input 
-                              type="radio" 
-                              name="noteTargetType" 
-                              checked={noteTargetType === 'user'} 
-                              onChange={() => { setNoteTargetType('user'); setNoteTargetUserID(''); }}
-                            />
-                            {trans('hrdNoteFormTypeStaff')}
-                          </label>
+                              ))
+                            )}
+                          </div>
                         </div>
 
-                        {noteTargetType === 'team' ? (
-                          <select
-                            value={noteTargetTeamID}
-                            onChange={(e) => setNoteTargetTeamID(e.target.value)}
-                            className="h-8 rounded border border-line px-3 text-xs bg-white focus:border-accent outline-none"
-                            required
-                          >
-                            <option value="">-- {trans('hrdNoteFormSelectTeam')} --</option>
-                            {(teamsRes?.data ?? []).map((t) => (
-                              <option key={t.id} value={t.id}>{t.name}</option>
-                            ))}
-                          </select>
-                        ) : (
-                          <select
-                            value={noteTargetUserID}
-                            onChange={(e) => setNoteTargetUserID(e.target.value)}
-                            className="h-8 rounded border border-line px-3 text-xs bg-white focus:border-accent outline-none"
-                            required
-                          >
-                            <option value="">-- {trans('hrdNoteFormSelectStaff')} --</option>
-                            {(usersRes?.data ?? []).map((u) => (
-                              <option key={u.id} value={u.id}>{u.name} ({u.role.toUpperCase()})</option>
-                            ))}
-                          </select>
-                        )}
+                        {/* Marketing productivity stats table */}
+                        <div className="rounded-xl border border-line bg-white shadow-sm overflow-hidden transition-all duration-300 hover:shadow-md">
+                          <div className="border-b border-line px-5 py-4 bg-gradient-to-r from-slate-50/50 to-transparent dark:from-slate-900/30">
+                            <h2 className="text-base font-bold text-ink">
+                              {lang === 'id' ? 'Produktivitas Tim Marketing' : 'Marketing Team Productivity'}
+                            </h2>
+                            <p className="text-xs text-ink/50 mt-1">
+                              {lang === 'id'
+                                ? 'Jumlah kontak yang dibuat/diimpor dan pesan manual yang dikirim.'
+                                : 'Number of contacts created/imported and manual messages sent.'}
+                            </p>
+                          </div>
+                          <div className="overflow-x-auto">
+                            <table className="w-full text-left text-sm">
+                              <thead>
+                                <tr className="border-b border-line bg-slate-50/50 dark:bg-slate-900/20 text-xs font-semibold uppercase tracking-wider text-ink/50">
+                                  <th className="px-5 py-3.5">{lang === 'id' ? 'Nama Marketing' : 'Marketing Name'}</th>
+                                  <th className="px-5 py-3.5 text-center">{lang === 'id' ? 'Kontak Diinput' : 'Contacts Created'}</th>
+                                  <th className="px-5 py-3.5 text-center">{lang === 'id' ? 'Pesan Manual' : 'Manual Messages'}</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-line/60">
+                                {(stats.marketingActivities ?? []).length === 0 ? (
+                                  <tr>
+                                    <td colSpan={3} className="px-5 py-8 text-center text-sm text-ink/45">
+                                      <div className="flex flex-col items-center justify-center">
+                                        <Info className="h-7 w-7 text-ink/30 mb-2" />
+                                        {lang === 'id' ? 'Tidak ada staf marketing aktif.' : 'No active marketing staff found.'}
+                                      </div>
+                                    </td>
+                                  </tr>
+                                ) : (
+                                  (stats.marketingActivities ?? []).map((m) => (
+                                    <tr key={m.marketingName} className="hover:bg-slate-50/50 transition-colors">
+                                      <td className="px-5 py-3.5 font-semibold text-ink/80">{m.marketingName}</td>
+                                      <td className="px-5 py-3.5 text-center text-accent dark:text-accent/90 font-bold">{m.contactsCreated}</td>
+                                      <td className="px-5 py-3.5 text-center text-purple-700 dark:text-purple-400 font-bold">{m.messagesSent}</td>
+                                    </tr>
+                                  ))
+                                )}
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
 
-                        <textarea
-                          rows={2}
-                          value={noteContent}
-                          onChange={(e) => setNoteContent(e.target.value)}
-                          placeholder={trans('hrdNoteFormPlaceholder') as string}
-                          className="rounded border border-line p-2 text-xs outline-none focus:border-accent resize-none leading-relaxed bg-white text-ink"
-                          required
-                        />
+                        {/* Daily activity message counts */}
+                        <div className="rounded-xl border border-line bg-white shadow-sm overflow-hidden transition-all duration-300 hover:shadow-md">
+                          <div className="border-b border-line px-5 py-4 bg-gradient-to-r from-slate-50/50 to-transparent dark:from-slate-900/30">
+                            <h2 className="text-base font-bold text-ink">
+                              {lang === 'id' ? 'Volume Pesan Tim (7 Hari)' : 'Team Message Volume (7 Days)'}
+                            </h2>
+                            <p className="text-xs text-ink/50 mt-1">
+                              {lang === 'id' ? 'Agregat pesan masuk dan keluar harian.' : 'Aggregated daily inbound and outbound volume.'}
+                            </p>
+                          </div>
+                          <div className="flex flex-col gap-3.5 px-5 py-4">
+                            {(stats.dailyMessageActivity ?? []).map((day) => (
+                              <div key={day.date} className="flex flex-col gap-1.5">
+                                <div className="flex items-center justify-between text-xs text-ink/70">
+                                  <span className="font-semibold text-ink/80">{day.date}</span>
+                                  <span className="flex items-center gap-2">
+                                    <span className="flex items-center gap-1 text-[10px] text-ink/50">
+                                      <span className="h-1.5 w-1.5 rounded-full bg-sky-400 inline-block"></span>
+                                      Masuk: {day.inbound}
+                                    </span>
+                                    <span className="flex items-center gap-1 text-[10px] text-ink/50">
+                                      <span className="h-1.5 w-1.5 rounded-full bg-purple-400 inline-block"></span>
+                                      Keluar: {day.outbound}
+                                    </span>
+                                  </span>
+                                </div>
+                                <div className="flex h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800/80">
+                                  <div 
+                                    className="bg-sky-400 transition-all duration-500 ease-out"
+                                    style={{ width: `${(day.inbound + day.outbound) > 0 ? (day.inbound / (day.inbound + day.outbound)) * 100 : 0}%` }}
+                                  />
+                                  <div 
+                                    className="bg-purple-400 transition-all duration-500 ease-out" 
+                                    style={{ width: `${(day.inbound + day.outbound) > 0 ? (day.outbound / (day.inbound + day.outbound)) * 100 : 0}%` }}
+                                  />
+                                </div>
+                              </div>
+                            ))}
+                            <div className="mt-1 flex items-center justify-center gap-4 text-[10px] text-ink/40 font-bold tracking-wider uppercase border-t border-line/45 pt-3">
+                              <div className="flex items-center gap-1.5">
+                                <span className="h-2 w-2 rounded-full bg-sky-400"></span>
+                                <span>{lang === 'id' ? 'Inbound (Masuk)' : 'Inbound'}</span>
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                <span className="h-2 w-2 rounded-full bg-purple-400"></span>
+                                <span>{lang === 'id' ? 'Outbound (Keluar)' : 'Outbound'}</span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
 
-                        <button
-                          type="submit"
-                          disabled={creatingNote || !noteContent.trim()}
-                          className="flex h-8 items-center justify-center gap-1.5 rounded bg-accent px-4 text-xs font-semibold text-white hover:bg-accent/90 disabled:opacity-60 transition-colors"
-                        >
-                          <FileText size={13} />
-                          {creatingNote ? trans('loading') : trans('hrdNoteBtnAdd')}
-                        </button>
-                      </form>
+                      </div>
+
+                      {/* Right block - WhatsApp Devices & Notes */}
+                      <div className="flex flex-col gap-6">
+                        {/* Device connectivity status */}
+                        <div className="rounded-xl border border-line bg-white shadow-sm overflow-hidden transition-all duration-300 hover:shadow-md">
+                          <div className="border-b border-line px-5 py-4 bg-gradient-to-r from-slate-50/50 to-transparent dark:from-slate-900/30">
+                            <h2 className="text-base font-bold text-ink">
+                              {lang === 'id' ? 'Status Perangkat WhatsApp' : 'WhatsApp Device Status'}
+                            </h2>
+                            <p className="text-xs text-ink/50 mt-1">
+                              {lang === 'id' ? 'Status tautan koneksi perangkat pengirim.' : 'Link connection status of sending devices.'}
+                            </p>
+                          </div>
+                          <div className="divide-y divide-line/60">
+                            {(stats.deviceStatuses ?? []).length === 0 ? (
+                              <div className="px-5 py-8 text-sm text-ink/45 text-center flex flex-col items-center justify-center">
+                                <Info className="h-7 w-7 text-ink/30 mb-2" />
+                                {lang === 'id' ? 'Tidak ada device terdaftar.' : 'No registered devices found.'}
+                              </div>
+                            ) : (
+                              (stats.deviceStatuses ?? []).map((dev) => (
+                                <div key={dev.deviceName} className="flex items-center justify-between px-5 py-3.5 hover:bg-slate-50/50 transition-colors">
+                                  <div>
+                                    <p className="text-xs sm:text-sm font-semibold text-ink/80">{dev.deviceName}</p>
+                                    <p className="text-[10px] sm:text-xs text-ink/50 mt-0.5">{dev.phone || (lang === 'id' ? 'Tanpa nomor' : 'No phone number')}</p>
+                                  </div>
+                                  <span className={`flex items-center gap-1.5 rounded-full px-2.5 py-0.5 border text-[10px] sm:text-xs font-bold transition-all duration-300 ${
+                                    dev.isConnected
+                                      ? 'bg-accent/10 dark:bg-accent/20 text-accent dark:text-accent/90 border-accent/20 dark:border-accent/50'
+                                      : 'bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-400 border-red-200 dark:border-red-900/50'
+                                  }`}>
+                                    {dev.isConnected ? (
+                                      <>
+                                        <span className="relative flex h-2 w-2">
+                                          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-accent/70 opacity-75"></span>
+                                          <span className="relative inline-flex rounded-full h-2 w-2 bg-accent"></span>
+                                        </span>
+                                        {lang === 'id' ? 'Tersambung' : 'Connected'}
+                                      </>
+                                    ) : (
+                                      <>
+                                        <span className="inline-flex rounded-full h-2 w-2 bg-red-500"></span>
+                                        Offline
+                                      </>
+                                    )}
+                                  </span>
+                                </div>
+                              ))
+                            )}
+                          </div>
+                        </div>
+
+                        {/* HRD Internal Notes Widget */}
+                        <div className="rounded-xl border border-line bg-white shadow-sm overflow-hidden flex flex-col w-full transition-all duration-300 hover:shadow-md">
+                          <div className="border-b border-line px-5 py-4 bg-gradient-to-r from-slate-50/50 to-transparent dark:from-slate-900/30">
+                            <h2 className="text-base font-bold text-ink">
+                              {trans('hrdNoteTitle')}
+                            </h2>
+                            <p className="text-xs text-ink/50 mt-1">
+                              {trans('hrdNoteDesc')}
+                            </p>
+                          </div>
+
+                          {/* Notes list */}
+                          <div className="divide-y divide-line/60 max-h-64 overflow-y-auto bg-slate-50/50 p-4 flex flex-col gap-3.5 custom-scrollbar">
+                            {noteNotice ? <div className="rounded-lg border border-green-200 bg-green-50 px-3.5 py-2 text-xs text-green-700 font-semibold">{noteNotice}</div> : null}
+                            {noteError ? <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2 text-xs text-red-700 font-semibold">{noteError}</div> : null}
+
+                            {(!notesRes?.data || notesRes.data.length === 0) ? (
+                              <div className="py-6 text-center text-xs text-ink/45 flex flex-col items-center justify-center">
+                                <Info className="h-7 w-7 text-ink/30 mb-1.5" />
+                                {trans('hrdNoteEmpty')}
+                              </div>
+                            ) : (
+                              notesRes.data.map((note) => {
+                                const teamName = note.target_type === 'team' ? (teamsRes?.data?.find(t => t.id === note.target_team_id)?.name) : null;
+                                const userName = note.target_type === 'user' ? (usersRes?.data?.find(u => u.id === note.target_user_id)?.name) : null;
+                                return (
+                                  <div key={note.id} className="rounded-lg border border-line bg-white p-3.5 shadow-sm flex justify-between gap-3 items-start transition-all hover:border-line/90">
+                                    <div className="flex-1 min-w-0">
+                                      <div className="flex items-center gap-1.5 flex-wrap">
+                                        <span className="rounded bg-accent/10 px-2 py-0.5 text-[9px] font-bold uppercase text-accent tracking-wider leading-none">
+                                          {note.target_type === 'team' ? (lang === 'id' ? 'Tim' : 'Team') : (lang === 'id' ? 'Staf' : 'Staff')}
+                                        </span>
+                                        <span className="text-xs font-bold text-ink/80 truncate">
+                                          {note.target_type === 'team' ? (teamName || 'Tim ' + note.target_team_id) : (userName || 'Staf ' + note.target_user_id)}
+                                        </span>
+                                      </div>
+                                      <p className="mt-2 text-xs text-ink/75 whitespace-pre-wrap leading-relaxed">
+                                        {note.content}
+                                      </p>
+                                      <span className="mt-2 inline-block text-[9px] text-ink/40 font-mono">
+                                        {new Date(note.createdAt).toLocaleDateString()}
+                                      </span>
+                                    </div>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeleteNote(note.id)}
+                                      className="rounded-md p-1.5 text-ink/40 hover:bg-red-50 hover:text-red-600 transition-colors"
+                                      title={lang === 'id' ? 'Hapus Catatan' : 'Delete Note'}
+                                    >
+                                      <Trash2 size={14} />
+                                    </button>
+                                  </div>
+                                );
+                              })
+                            )}
+                          </div>
+
+                          {/* Add new note form */}
+                          <form onSubmit={handleCreateNote} className="border-t border-line p-4 flex flex-col gap-3 bg-white">
+                            <div className="flex gap-2">
+                              <label className="flex items-center gap-1.5 text-xs text-ink/70 cursor-pointer">
+                                <input
+                                  type="radio"
+                                  name="noteTargetType"
+                                  value="team"
+                                  checked={noteTargetType === 'team'}
+                                  onChange={() => setNoteTargetType('team')}
+                                  className="accent-accent"
+                                />
+                                {lang === 'id' ? 'Evaluasi Tim' : 'Team Evaluation'}
+                              </label>
+                              <label className="flex items-center gap-1.5 text-xs text-ink/70 cursor-pointer">
+                                <input
+                                  type="radio"
+                                  name="noteTargetType"
+                                  value="user"
+                                  checked={noteTargetType === 'user'}
+                                  onChange={() => setNoteTargetType('user')}
+                                  className="accent-accent"
+                                />
+                                {lang === 'id' ? 'Evaluasi Personal' : 'Personal Evaluation'}
+                              </label>
+                            </div>
+
+                            {noteTargetType === 'team' ? (
+                              <select
+                                value={noteTargetTeamID}
+                                onChange={(e) => setNoteTargetTeamID(e.target.value)}
+                                className="h-9 rounded-md border border-line bg-white px-3 text-xs text-ink focus:border-accent focus:outline-hidden"
+                              >
+                                <option value="">-- {lang === 'id' ? 'Pilih Tim' : 'Select Team'} --</option>
+                                {(teamsRes?.data ?? []).map((t) => (
+                                  <option key={t.id} value={t.id}>{t.name}</option>
+                                ))}
+                              </select>
+                            ) : (
+                              <select
+                                value={noteTargetUserID}
+                                onChange={(e) => setNoteTargetUserID(e.target.value)}
+                                className="h-9 rounded-md border border-line bg-white px-3 text-xs text-ink focus:border-accent focus:outline-hidden"
+                              >
+                                <option value="">-- {lang === 'id' ? 'Pilih Staf' : 'Select Staff'} --</option>
+                                {(usersRes?.data ?? []).map((u) => (
+                                  <option key={u.id} value={u.id}>{u.name} ({u.role?.toUpperCase()})</option>
+                                ))}
+                              </select>
+                            )}
+
+                            <textarea
+                              rows={3}
+                              value={noteContent}
+                              onChange={(e) => setNoteContent(e.target.value)}
+                              placeholder={lang === 'id' ? 'Tulis evaluasi, misal: respon time CS-A lambat...' : 'Write evaluation, e.g. CS-A response time slow...'}
+                              className="rounded-md border border-line bg-white p-2.5 text-xs text-ink focus:border-accent focus:outline-hidden resize-none"
+                            />
+
+                            <button
+                              type="submit"
+                              disabled={creatingNote || !noteContent.trim()}
+                              className="flex h-9 items-center justify-center gap-1.5 rounded-lg bg-accent px-4 text-xs font-bold text-white hover:bg-accent/90 disabled:opacity-60 transition-colors shadow-sm"
+                            >
+                              <FileText size={14} />
+                              {creatingNote ? trans('loading') : trans('hrdNoteBtnAdd')}
+                            </button>
+                          </form>
+                        </div>
+
+                      </div>
                     </div>
+                  )}
 
-                  </div>
+                  {hrdTab === 'roadmap' && (
+                    <section className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+                      {[
+                        { label: 'Role & RBAC MVP', desc: lang === 'id' ? 'Manajemen peran & otorisasi multi-role' : 'Multi-role authorization & management', icon: Shield, status: lang === 'id' ? 'Selesai' : 'Completed' },
+                        { label: 'Manual Messaging Marketing', desc: lang === 'id' ? 'Kirim template pesan pemasaran manual' : 'Manual marketing template message sending', icon: Send, status: lang === 'id' ? 'Selesai' : 'Completed' },
+                        { label: 'Shared Inbox CS', desc: lang === 'id' ? 'Kotak masuk bersama tim CS Agen' : 'Shared inbox for CS agent team', icon: MessageSquare, status: lang === 'id' ? 'Selesai' : 'Completed' },
+                        { label: 'Team Activity Overview HRD', desc: lang === 'id' ? 'Pemantauan aktivitas dan performa tim' : 'Team performance & activity monitoring', icon: Activity, status: lang === 'id' ? 'Selesai' : 'Completed' }
+                      ].map((item) => (
+                        <div key={item.label} className="group relative overflow-hidden rounded-xl border border-line bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md hover:border-accent/45">
+                          <div className="absolute top-0 left-0 w-full h-[4px] bg-gradient-to-r from-accent/80 to-accent" />
+                          <div className="flex items-start justify-between gap-3 mb-4">
+                            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-accent/80 to-accent text-white shadow-md shadow-accent/15 dark:shadow-none transition-all duration-300 group-hover:scale-110">
+                              <item.icon size={22} />
+                            </div>
+                            <span className="rounded-full bg-accent/10 text-accent font-bold px-2.5 py-0.5 text-[9px] uppercase tracking-wider">
+                              {item.status}
+                            </span>
+                          </div>
+                          <h3 className="text-sm font-bold text-ink group-hover:text-accent transition-colors">{item.label}</h3>
+                          <p className="text-ink/50 mt-1.5 text-[11px] leading-relaxed">{item.desc}</p>
+                        </div>
+                      ))}
+                    </section>
+                  )}
                 </div>
               )}
             </>
           )}
 
-          {/* Status Implementasi */}
-          <section className="rounded-md border border-line bg-white p-5 shadow-sm">
-            <div className="flex items-center gap-3">
-              <Activity size={20} className="text-accent" />
-              <h2 className="text-base font-semibold text-ink">
-                {lang === 'id' ? 'Status Implementasi Platform' : 'Platform Implementation Status'}
-              </h2>
-            </div>
-            <div className="mt-4 grid gap-3 md:grid-cols-4">
-              {[
-                { label: 'Role & RBAC MVP', status: lang === 'id' ? 'Selesai' : 'Completed' },
-                { label: 'Manual Messaging Marketing', status: lang === 'id' ? 'Selesai' : 'Completed' },
-                { label: 'Shared Inbox CS', status: lang === 'id' ? 'Selesai' : 'Completed' },
-                { label: 'Team Activity Overview HRD', status: lang === 'id' ? 'Selesai' : 'Completed' }
-              ].map((item) => (
-                <div key={item.label} className="flex flex-col gap-1 rounded-md border border-line bg-surface px-4 py-3 text-sm">
-                  <span className="text-ink/60 text-xs font-semibold">{item.label}</span>
-                  <span className="mt-1 font-bold text-emerald-700">{item.status}</span>
-                </div>
-              ))}
-            </div>
-          </section>
+
         </div>
       </RoleGate>
     </DashboardShell>

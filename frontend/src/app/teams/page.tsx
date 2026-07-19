@@ -383,9 +383,9 @@ export default function TeamsPage() {
 
           <section className="grid gap-4 sm:gap-6 lg:grid-cols-[1fr_420px]">
             {/* Left panel: Teams list */}
-            <div className="rounded-md border border-line bg-white shadow-sm">
-              <div className="border-b border-line px-4 sm:px-5 py-3 sm:py-4">
-                <h2 className="text-sm sm:text-base font-semibold text-ink">{lang === 'id' ? 'Daftar Tim' : 'Team List'}</h2>
+            <div className="rounded-xl border border-line bg-white shadow-sm overflow-hidden transition-all duration-300 hover:shadow-md">
+              <div className="border-b border-line px-4 sm:px-5 py-3 sm:py-4 bg-gradient-to-r from-slate-50/50 to-transparent dark:from-slate-900/30">
+                <h2 className="text-base font-bold text-ink">{lang === 'id' ? 'Daftar Tim' : 'Team List'}</h2>
                 <p className="mt-1 text-xs sm:text-sm text-ink/65">
                   {lang === 'id' ? 'Pilih tim untuk melihat anggota departemen.' : 'Select a team to view department members.'}
                 </p>
@@ -468,12 +468,12 @@ export default function TeamsPage() {
             </div>
 
             {/* Right panel: Team Members */}
-            <div className="rounded-md border border-line bg-white shadow-sm">
+            <div className="rounded-xl border border-line bg-white shadow-sm overflow-hidden transition-all duration-300 hover:shadow-md">
               {selectedTeam ? (
                 <div className="flex flex-col h-full">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-line px-4 sm:px-5 py-3 sm:py-4">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-line px-4 sm:px-5 py-3 sm:py-4 bg-gradient-to-r from-slate-50/50 to-transparent dark:from-slate-900/30">
                     <div>
-                      <h2 className="text-sm sm:text-base font-semibold text-ink">{selectedTeam.name}</h2>
+                      <h2 className="text-base font-bold text-ink">{selectedTeam.name}</h2>
                       <p className="mt-0.5 text-[11px] sm:text-xs text-ink/65">{lang === 'id' ? 'Anggota Departemen' : 'Department Members'}</p>
                     </div>
                     {isWriteAllowed ? (

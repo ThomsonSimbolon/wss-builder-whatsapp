@@ -12,6 +12,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/wss-builder/backend/internal/analytics"
+	"github.com/wss-builder/backend/internal/antiban"
 	"github.com/wss-builder/backend/internal/auth"
 	"github.com/wss-builder/backend/internal/campaign"
 	"github.com/wss-builder/backend/internal/contact"
@@ -128,7 +129,7 @@ func main() {
 	custSvc   := customer.NewService(custRepo)
 	inboxSvc  := inbox.NewService(inboxRepo, contSvc, asynqClient)
 	notifSvc  := notification.NewService(notifRepo)
-	campSvc   := campaign.NewService(campRepo, asynqClient, devManager)
+	campSvc := campaign.NewServiceWithOptions(campRepo, asynqClient, devManager, redisClient, devRepo, devRepo)
 	settingsSvc := settings.NewService(settingsRepo)
 
 	// Set API Key validation callback for middleware
@@ -160,6 +161,7 @@ func main() {
 
 	// ── 10. Init domain handlers ──────────────────────────────────────────
 	analyticsHandler := analytics.NewHandler(analytics.NewService(db))
+	antibanHandler := antiban.NewHandler(redisClient, devRepo)
 	ticketSvc := ticket.NewService(db)
 	ticketHandler := ticket.NewHandler(ticketSvc, userRepo)
 
@@ -177,6 +179,7 @@ func main() {
 		Campaign:     campaign.NewHandler(campSvc),
 		Settings:     settings.NewHandler(settingsSvc),
 		Analytics:    analyticsHandler,
+		AntiBan:      antibanHandler,
 		Ticket:       ticketHandler,
 		DB:           db,
 	}

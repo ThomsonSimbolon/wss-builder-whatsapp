@@ -88,6 +88,22 @@ func notifTitle(notifType string, refID uint) (title, body string) {
 		return "QR Code Expired", fmt.Sprintf("QR code for device #%d has expired. Please generate a new one.", refID)
 	case TypeQueueFailed:
 		return "Message Queue Failed", fmt.Sprintf("A message in the queue for device #%d has failed to send.", refID)
+
+	// === ANTI-BAN NOTIFICATIONS (Fase 4) ===
+	case TypeDailyLimitWarning:
+		return "⚠️ Daily Limit Warning", fmt.Sprintf("Device #%d has reached 80%% of its daily message limit. Consider pausing campaigns.", refID)
+	case TypeDailyLimitReached:
+		return "🚫 Daily Limit Reached", fmt.Sprintf("Device #%d has reached its daily message limit. All campaigns using this device have been paused.", refID)
+	case TypeBanSignalDetected:
+		return "🚨 BAN SIGNAL DETECTED", fmt.Sprintf("Device #%d has triggered a WhatsApp ban signal. Campaign has been paused immediately to prevent further damage. Please check the device status.", refID)
+	case TypeHighFailedRatio:
+		return "⚠️ High Failed Message Ratio", fmt.Sprintf("Device #%d has a high failed message ratio (>15%%). Campaign has been paused for safety review.", refID)
+	case TypeCampaignPaused:
+		return "📋 Campaign Paused", fmt.Sprintf("A campaign using device #%d has been paused by the anti-ban system.", refID)
+	case TypeCooldownActive:
+		return "⏰ Cooldown Period Active", fmt.Sprintf("Cannot start new campaign for device #%d. Please wait for the cooldown period (30 minutes) to expire.", refID)
+	// === END ANTI-BAN NOTIFICATIONS ===
+
 	default:
 		return "System Notification", fmt.Sprintf("Notification for device #%d", refID)
 	}
