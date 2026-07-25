@@ -2,6 +2,7 @@ package router
 
 import (
 	"github.com/gin-gonic/gin"
+	"github.com/wss-builder/backend/internal/ai"
 	"github.com/wss-builder/backend/internal/analytics"
 	"github.com/wss-builder/backend/internal/antiban"
 	"github.com/wss-builder/backend/internal/auth"
@@ -38,6 +39,7 @@ type Handlers struct {
 	Analytics    *analytics.Handler
 	AntiBan      *antiban.Handler
 	Ticket       *ticket.Handler
+	AI           *ai.Handler
 	DB           *gorm.DB
 }
 
@@ -175,5 +177,23 @@ func registerGroup(group *gin.RouterGroup, h *Handlers, authMW, adminOnly, admin
 		tickets.POST("/:id/close", adminOnly, h.Ticket.Close)
 		tickets.POST("/:id/comments", ticketWriteMW, h.Ticket.CreateComment)
 		tickets.DELETE("/:id/comments/:comment_id", ticketWriteMW, h.Ticket.DeleteComment)
+	}
+
+	// AI routes — Template Generator (Admin, CS, Marketing)
+	aiTemplateMW := middleware.RequireRole(middleware.RoleAdmin, middleware.RoleCS, middleware.RoleMarketing)
+	aiRoutes := group.Group("/ai", authMW)
+	{
+		aiRoutes.POST("/template/generate", aiTemplateMW, h.AI.GenerateTemplate)
+		aiRoutes.GET("/quota", h.AI.GetQuota)
+	}
+
+	// Admin AI Quota Management (Admin only)
+	adminAI := group.Group("/admin/ai", authMW, adminOnly)
+	{
+		adminAI.GET("/quotas", h.AI.GetAllQuotas)
+		adminAI.GET("/quotas/:userId", h.AI.GetQuotaByUserID)
+		adminAI.PUT("/quotas/:userId", h.AI.UpdateQuota)
+		adminAI.POST("/quotas/:userId/reset", h.AI.ResetQuota)
+		adminAI.GET("/quotas/:userId/history", h.AI.GetQuotaHistory)
 	}
 }

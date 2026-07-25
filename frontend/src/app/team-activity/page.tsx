@@ -358,7 +358,7 @@ export default function TeamActivityPage() {
 
   return (
     <DashboardShell>
-      <RoleGate>
+      <RoleGate allowedRoles={['admin', 'hrd']}>
         <div className="flex flex-col gap-6">
           <PageHeader
             eyebrow={lang === 'id' ? 'Monitoring' : 'Monitoring'}

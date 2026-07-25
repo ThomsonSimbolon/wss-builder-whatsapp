@@ -252,7 +252,7 @@ export default function CampaignsPage() {
 
   return (
     <DashboardShell>
-      <RoleGate allowedRoles={['admin', 'marketing', 'hrd']}>
+      <RoleGate allowedRoles={['admin', 'marketing']}>
         <div className="flex flex-col gap-6">
           <PageHeader
             eyebrow="Marketing"

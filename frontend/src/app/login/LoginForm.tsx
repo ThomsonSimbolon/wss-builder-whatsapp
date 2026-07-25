@@ -1,7 +1,7 @@
 'use client';
 
 import { Eye, EyeOff, LockKeyhole, Mail } from 'lucide-react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { FormEvent, useState } from 'react';
 import { useLoginMutation } from '@/store/api/authApi';
 import { authActions } from '@/store/slices/authSlice';
@@ -9,16 +9,12 @@ import { useAppDispatch } from '@/store/hooks';
 import { useTranslation } from '@/hooks/useTranslation';
 
 export function LoginForm() {
-  const router       = useRouter();
-  const searchParams  = useSearchParams();
-  const dispatch      = useAppDispatch();
+  const router = useRouter();
+  const dispatch = useAppDispatch();
   const [login, { isLoading }] = useLoginMutation();
-  const [error, setError]      = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const { lang, t: trans } = useTranslation();
-
-  // After login, return to the page the user was trying to reach (or home)
-  const returnUrl = searchParams.get('returnUrl') ?? '/dashboard';
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -30,44 +26,10 @@ export function LoginForm() {
 
     try {
       const result = await login({ email, password }).unwrap();
-      const userRole = result.data.user.role;
 
-      // Validate route permissions for returnUrl
-      let targetUrl = returnUrl;
-      const pathToCheck = targetUrl.split('?')[0];
-
-      const routePermissions: Record<string, string[]> = {
-        '/users': ['admin'],
-        '/devices': ['admin'],
-        '/sessions': ['admin'],
-        '/settings': ['admin'],
-        '/inbox': ['admin', 'cs'],
-        '/quick-replies': ['admin', 'cs'],
-        '/customers': ['admin', 'cs', 'hrd'],
-        '/tickets': ['admin', 'cs', 'hrd'],
-        '/contacts': ['admin', 'cs', 'marketing', 'hrd'],
-        '/templates': ['marketing'],
-        '/campaigns': ['admin', 'marketing'],
-        '/teams': ['admin', 'cs', 'marketing', 'hrd'],
-      };
-
-      let isAllowed = true;
-      for (const [route, roles] of Object.entries(routePermissions)) {
-        if (pathToCheck === route || pathToCheck.startsWith(route + '/')) {
-          if (!roles.includes(userRole)) {
-            isAllowed = false;
-            break;
-          }
-        }
-      }
-
-      if (!isAllowed) {
-        targetUrl = '/dashboard';
-      }
-
-      // result.data now includes { accessToken, refreshToken, user }
+      // Set session state and navigate cleanly to dashboard for all roles
       dispatch(authActions.setSession(result.data));
-      router.push(targetUrl);
+      router.push('/dashboard');
     } catch (_err) {
       setError(trans('loginError'));
     }

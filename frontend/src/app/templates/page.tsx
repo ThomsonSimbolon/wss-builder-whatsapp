@@ -131,7 +131,7 @@ export default function TemplatesPage() {
 
   return (
     <DashboardShell>
-      <RoleGate allowedRoles={['admin', 'cs', 'marketing']}>
+      <RoleGate allowedRoles={['marketing']}>
         <div className="flex flex-col gap-6">
           <PageHeader
             eyebrow={lang === 'id' ? 'Pustaka' : 'Library'}

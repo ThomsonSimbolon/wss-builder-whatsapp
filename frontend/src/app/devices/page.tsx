@@ -172,7 +172,7 @@ export default function DevicesPage() {
 
   return (
     <DashboardShell>
-      <RoleGate allowedRoles={['admin', 'cs', 'marketing', 'hrd']}>
+      <RoleGate allowedRoles={['admin']}>
         <div className="flex flex-col gap-6">
           <PageHeader
             eyebrow={isAdmin ? 'Admin' : 'Customer Service'}

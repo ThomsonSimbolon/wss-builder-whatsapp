@@ -172,6 +172,10 @@ export const translations = {
     inboxBtnSend: "Kirim",
     inboxAssignToMe: "Tugaskan ke Saya",
     inboxContactInfo: "Informasi Kontak",
+
+    // AI Template Generator
+    aiTemplateTitle: "AI Template Generator",
+    aiTemplateDesc: "Buat template pesan dengan bantuan AI",
   },
   en: {
     // Navigation / Sidebar
@@ -346,5 +350,9 @@ export const translations = {
     inboxBtnSend: "Send",
     inboxAssignToMe: "Assign to Me",
     inboxContactInfo: "Contact Information",
+
+    // AI Template Generator
+    aiTemplateTitle: "AI Template Generator",
+    aiTemplateDesc: "Create message templates with AI assistance",
   }
 };

@@ -2,7 +2,7 @@
 
 import { ShieldAlert } from 'lucide-react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useAppSelector } from '@/store/hooks';
 
@@ -13,8 +13,7 @@ type RoleGateProps = {
 };
 
 export function RoleGate({ children, allowedRoles, fallback }: RoleGateProps) {
-  const router   = useRouter();
-  const pathname  = usePathname();
+  const router = useRouter();
   const { accessToken, user, isBootstrapping } = useAppSelector((state) => state.auth);
   const [mounted, setMounted] = useState(false);
 
@@ -23,17 +22,11 @@ export function RoleGate({ children, allowedRoles, fallback }: RoleGateProps) {
   }, []);
 
   // Redirect to login ONLY after mount + bootstrap complete + still no token.
-  // Encode the current path as returnUrl so the user lands back here after login.
   useEffect(() => {
     if (mounted && !isBootstrapping && !accessToken) {
-      if (pathname && pathname !== '/' && pathname !== '/dashboard') {
-        const returnUrl = encodeURIComponent(pathname);
-        router.push(`/login?returnUrl=${returnUrl}`);
-      } else {
-        router.push('/login');
-      }
+      router.push('/login');
     }
-  }, [mounted, isBootstrapping, accessToken, router, pathname]);
+  }, [mounted, isBootstrapping, accessToken, router]);
 
   // Show spinner while hydrating or while silent refresh is in progress
   if (!mounted || isBootstrapping) {

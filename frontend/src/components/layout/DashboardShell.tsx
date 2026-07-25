@@ -5,7 +5,7 @@ import {
   FileText, Key, LayoutDashboard, LogIn, LogOut, MessageCircle, MessageSquare,
   PanelLeftClose, PanelLeftOpen, Menu,
   Send, Settings, Smartphone, Ticket, Users,
-  BookOpen, HelpCircle, CheckSquare, X, Check, Shield, UsersRound,
+  BookOpen, HelpCircle, CheckSquare, X, Check, Shield, UsersRound, Sparkles,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -29,6 +29,7 @@ type NavItem = {
 
 const navItems: NavItem[] = [
   { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
+  { label: 'AI Template Generator', href: '/ai-template', icon: Sparkles, allowedRoles: ['admin', 'cs', 'marketing'] },
   { label: 'Users', href: '/users', icon: Shield, allowedRoles: ['admin'] },
   { label: 'Devices', href: '/devices', icon: Smartphone, allowedRoles: ['admin'] },
   { label: 'Sessions', href: '/sessions', icon: Key, allowedRoles: ['admin'] },
@@ -229,6 +230,7 @@ const getOnboardingChecklist = (role: string) => {
 const getNavLabel = (label: string, lang: 'id' | 'en') => {
   switch (label) {
     case 'Dashboard': return 'Dashboard';
+    case 'AI Template Generator': return lang === 'id' ? 'AI Template Generator' : 'AI Template Generator';
     case 'Users': return lang === 'id' ? 'Pengguna' : 'Users';
     case 'Devices': return lang === 'id' ? 'Perangkat' : 'Devices';
     case 'Sessions': return lang === 'id' ? 'Sesi' : 'Sessions';

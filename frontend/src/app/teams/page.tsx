@@ -261,7 +261,7 @@ export default function TeamsPage() {
 
   return (
     <DashboardShell>
-      <RoleGate>
+      <RoleGate allowedRoles={['admin', 'cs', 'marketing', 'hrd']}>
         <div className="flex flex-col gap-6">
           <PageHeader
             eyebrow={lang === 'id' ? 'Organisasi' : 'Organization'}

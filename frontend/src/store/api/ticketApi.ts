@@ -74,7 +74,7 @@ export const ticketApi = baseApi.injectEndpoints({
       search?: string;
     }>({
       query: (params) => ({
-        url: '/api/v1/tickets',
+        url: '/api/tickets',
         params: {
           page: params?.page ?? 1,
           per_page: params?.perPage ?? 20,
@@ -91,7 +91,7 @@ export const ticketApi = baseApi.injectEndpoints({
 
     // Get ticket detail with comments
     getTicketDetail: builder.query<ApiResponse<TicketDetailResponse>, number>({
-      query: (id) => `/api/v1/tickets/${id}`,
+      query: (id) => `/api/tickets/${id}`,
       providesTags: (res, err, id) => [{ type: 'Ticket', id }],
     }),
 
@@ -104,7 +104,7 @@ export const ticketApi = baseApi.injectEndpoints({
       conversation_id?: number;
       customer_id?: number;
     }>({
-      query: (body) => ({ url: '/api/v1/tickets', method: 'POST', body }),
+      query: (body) => ({ url: '/api/tickets', method: 'POST', body }),
       invalidatesTags: [{ type: 'Ticket', id: 'LIST' }],
     }),
 
@@ -116,31 +116,31 @@ export const ticketApi = baseApi.injectEndpoints({
       category?: string;
       tags?: string;
     }>({
-      query: ({ id, ...body }) => ({ url: `/api/v1/tickets/${id}`, method: 'PUT', body }),
+      query: ({ id, ...body }) => ({ url: `/api/tickets/${id}`, method: 'PUT', body }),
       invalidatesTags: (res, err, arg) => [{ type: 'Ticket', id: arg.id }, { type: 'Ticket', id: 'LIST' }],
     }),
 
     // Delete ticket
     deleteTicket: builder.mutation<ApiResponse<null>, number>({
-      query: (id) => ({ url: `/api/v1/tickets/${id}`, method: 'DELETE' }),
+      query: (id) => ({ url: `/api/tickets/${id}`, method: 'DELETE' }),
       invalidatesTags: [{ type: 'Ticket', id: 'LIST' }],
     }),
 
     // Assign ticket
     assignTicket: builder.mutation<ApiResponse<TicketResponse>, { id: number; assigned_to: number }>({
-      query: ({ id, assigned_to }) => ({ url: `/api/v1/tickets/${id}/assign`, method: 'POST', body: { assigned_to } }),
+      query: ({ id, assigned_to }) => ({ url: `/api/tickets/${id}/assign`, method: 'POST', body: { assigned_to } }),
       invalidatesTags: (res, err, arg) => [{ type: 'Ticket', id: arg.id }, { type: 'Ticket', id: 'LIST' }],
     }),
 
     // Resolve ticket
     resolveTicket: builder.mutation<ApiResponse<TicketResponse>, number>({
-      query: (id) => ({ url: `/api/v1/tickets/${id}/resolve`, method: 'POST' }),
+      query: (id) => ({ url: `/api/tickets/${id}/resolve`, method: 'POST' }),
       invalidatesTags: (res, err, id) => [{ type: 'Ticket', id }, { type: 'Ticket', id: 'LIST' }],
     }),
 
     // Close ticket
     closeTicket: builder.mutation<ApiResponse<TicketResponse>, number>({
-      query: (id) => ({ url: `/api/v1/tickets/${id}/close`, method: 'POST' }),
+      query: (id) => ({ url: `/api/tickets/${id}/close`, method: 'POST' }),
       invalidatesTags: (res, err, id) => [{ type: 'Ticket', id }, { type: 'Ticket', id: 'LIST' }],
     }),
 
@@ -150,14 +150,14 @@ export const ticketApi = baseApi.injectEndpoints({
       content: string;
       isInternal?: boolean;
     }>({
-      query: ({ ticketId, ...body }) => ({ url: `/api/v1/tickets/${ticketId}/comments`, method: 'POST', body }),
+      query: ({ ticketId, ...body }) => ({ url: `/api/tickets/${ticketId}/comments`, method: 'POST', body }),
       invalidatesTags: (res, err, arg) => [{ type: 'Ticket', id: arg.ticketId }],
     }),
 
     // Delete comment
     deleteTicketComment: builder.mutation<ApiResponse<null>, { ticketId: number; commentId: number }>({
       query: ({ ticketId, commentId }) => ({
-        url: `/api/v1/tickets/${ticketId}/comments/${commentId}`,
+        url: `/api/tickets/${ticketId}/comments/${commentId}`,
         method: 'DELETE',
       }),
       invalidatesTags: (res, err, arg) => [{ type: 'Ticket', id: arg.ticketId }],
@@ -165,7 +165,7 @@ export const ticketApi = baseApi.injectEndpoints({
 
     // Get stats
     getTicketStats: builder.query<ApiResponse<TicketStats>, void>({
-      query: () => '/api/v1/tickets/stats',
+      query: () => '/api/tickets/stats',
       providesTags: ['TicketStats'],
     }),
   }),

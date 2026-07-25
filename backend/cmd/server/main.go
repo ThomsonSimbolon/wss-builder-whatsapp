@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/wss-builder/backend/internal/ai"
 	"github.com/wss-builder/backend/internal/analytics"
 	"github.com/wss-builder/backend/internal/antiban"
 	"github.com/wss-builder/backend/internal/auth"
@@ -79,9 +80,15 @@ func main() {
 		&settings.AuditLog{},
 		&ticket.Ticket{},
 		&ticket.TicketComment{},
+		&ai.AIQuota{},
+		&ai.AIQuotaLog{},
+		&ai.AISetting{},
 	); err != nil {
 		logger.Fatal("auto-migrate failed", zap.Error(err))
 	}
+
+	// Seed AI settings
+	seedAISettings(db)
 
 	// Seed default users if db is empty
 	seedDefaultUsers(db)
@@ -165,6 +172,17 @@ func main() {
 	ticketSvc := ticket.NewService(db)
 	ticketHandler := ticket.NewHandler(ticketSvc, userRepo)
 
+	// ── 10.1 Init AI handlers ──────────────────────────────────────────
+	aiRepo := ai.NewRepository(db, redisClient)
+	aiConfig := ai.LoadConfig()
+	aiClient := ai.NewGeminiClient(
+		aiConfig.GeminiAPIKey,
+		aiConfig.GeminiModel,
+		aiConfig.GeminiBaseURL,
+	)
+	aiService := ai.NewService(aiRepo, aiClient, aiConfig)
+	aiHandler := ai.NewHandler(aiService)
+
 	handlers := &router.Handlers{
 		Auth:         auth.NewHandler(authSvc),
 		User:         user.NewHandler(userSvc),
@@ -181,6 +199,7 @@ func main() {
 		Analytics:    analyticsHandler,
 		AntiBan:      antibanHandler,
 		Ticket:       ticketHandler,
+		AI:           aiHandler,
 		DB:           db,
 	}
 
@@ -293,4 +312,27 @@ func seedDefaultUsers(db *gorm.DB) {
 		db.Create(&u)
 	}
 	logger.Info("database: seeded default users (admin, cs, marketing, hrd)")
+}
+
+func seedAISettings(db *gorm.DB) {
+	settings := []ai.AISetting{
+		{SettingKey: "gemini_api_key", SettingValue: ""},
+		{SettingKey: "gemini_model", SettingValue: "gemini-2.5-flash"},
+		{SettingKey: "gemini_base_url", SettingValue: "https://api.koboillm.com/v1"},
+		{SettingKey: "rate_limit_per_minute", SettingValue: "10"},
+		{SettingKey: "default_monthly_quota", SettingValue: "100"},
+		{SettingKey: "feature_template_generator", SettingValue: "true"},
+		{SettingKey: "feature_smart_reply", SettingValue: "true"},
+		{SettingKey: "feature_summarizer", SettingValue: "true"},
+		{SettingKey: "feature_contact_intel", SettingValue: "true"},
+		{SettingKey: "feature_performance", SettingValue: "true"},
+	}
+
+	for _, s := range settings {
+		var existing ai.AISetting
+		if db.Where("setting_key = ?", s.SettingKey).First(&existing).Error == gorm.ErrRecordNotFound {
+			db.Create(&s)
+		}
+	}
+	logger.Info("database: seeded AI settings")
 }
