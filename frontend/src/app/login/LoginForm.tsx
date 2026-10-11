@@ -1,6 +1,6 @@
 'use client';
 
-import { Eye, EyeOff, LockKeyhole, Mail } from 'lucide-react';
+import { Eye, EyeOff, Loader2, LockKeyhole, Mail } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { FormEvent, useState } from 'react';
 import { useLoginMutation } from '@/store/api/authApi';
@@ -90,9 +90,16 @@ export function LoginForm() {
       <button
         type="submit"
         disabled={isLoading}
-        className="mt-2 h-11 rounded-md bg-accent px-4 text-sm font-medium text-white hover:bg-accent/90 disabled:cursor-not-allowed disabled:opacity-60"
+        className="mt-2 flex h-11 items-center justify-center gap-2 rounded-md bg-accent px-4 text-sm font-medium text-white hover:bg-accent/90 disabled:cursor-not-allowed disabled:opacity-60"
       >
-        {isLoading ? trans('loading') : trans('loginBtn')}
+        {isLoading ? (
+          <>
+            <Loader2 size={18} className="animate-spin" />
+            <span>{trans('loading')}</span>
+          </>
+        ) : (
+          <span>{trans('loginBtn')}</span>
+        )}
       </button>
     </form>
   );

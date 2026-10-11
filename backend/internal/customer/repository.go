@@ -98,9 +98,9 @@ func (r *Repository) GetTimelineEvents(customerID uint) ([]TimelineEvent, error)
 		FROM conversations c
 		LEFT JOIN contacts ct ON ct.id = c.contact_id
 		LEFT JOIN users u ON u.id = c.assigned_to
-		WHERE c.customer_id = ?
+		WHERE c.customer_id = ? OR c.contact_id = (SELECT contact_id FROM customers WHERE id = ? AND deleted_at IS NULL)
 		ORDER BY c.created_at DESC
-	`, customerID).Scan(&convs).Error
+	`, customerID, customerID).Scan(&convs).Error
 	if err != nil {
 		return nil, fmt.Errorf("customer.repository: get timeline convs: %w", err)
 	}
@@ -175,9 +175,9 @@ func (r *Repository) GetTimelineEvents(customerID uint) ([]TimelineEvent, error)
 		FROM messages m
 		JOIN conversations c ON c.id = m.conversation_id
 		LEFT JOIN users u ON u.id = m.sender_id
-		WHERE c.customer_id = ?
+		WHERE c.customer_id = ? OR c.contact_id = (SELECT contact_id FROM customers WHERE id = ? AND deleted_at IS NULL)
 		ORDER BY m.created_at DESC
-	`, customerID).Scan(&msgs).Error
+	`, customerID, customerID).Scan(&msgs).Error
 	if err != nil {
 		return nil, fmt.Errorf("customer.repository: get timeline messages: %w", err)
 	}
@@ -209,4 +209,11 @@ func (r *Repository) GetTimelineEvents(customerID uint) ([]TimelineEvent, error)
 	})
 
 	return events, nil
+}
+
+// LinkConversations updates existing conversations for this contact to point to the customer ID.
+func (r *Repository) LinkConversations(contactID uint, customerID uint) error {
+	return r.db.Table("conversations").
+		Where("contact_id = ? AND (customer_id IS NULL OR customer_id = 0)", contactID).
+		Update("customer_id", customerID).Error
 }

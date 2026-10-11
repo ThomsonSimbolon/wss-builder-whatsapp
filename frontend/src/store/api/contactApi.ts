@@ -44,6 +44,7 @@ export const contactApi = baseApi.injectEndpoints({
         method: 'POST',
         body: { deviceId, templateId },
       }),
+      invalidatesTags: ['Conversation'],
     }),
   }),
 });

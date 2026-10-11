@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Key, Trash2 } from 'lucide-react';
+import { Key, Loader2, Trash2 } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { RoleGate } from '@/components/common/RoleGate';
@@ -16,6 +16,7 @@ export default function SessionsPage() {
     pollingInterval: 10000,
   });
   const [revokeSession] = useRevokeSessionMutation();
+  const [revokingId, setRevokingId] = useState<number | null>(null);
   const { lang, t: trans } = useTranslation();
 
   const sessions = sessionsRes?.data ?? [];
@@ -26,11 +27,14 @@ export default function SessionsPage() {
       ? 'Apakah Anda yakin ingin membatalkan/mencabut sesi login ini? Pengguna akan ter-logout paksa.'
       : 'Are you sure you want to revoke this session? The user will be force-logged out.';
     if (confirm(confirmMsg)) {
+      setRevokingId(id);
       try {
         await revokeSession(id).unwrap();
         refetch();
       } catch (err) {
         alert(lang === 'id' ? 'Gagal mencabut sesi.' : 'Failed to revoke session.');
+      } finally {
+        setRevokingId(null);
       }
     }
   }
@@ -112,11 +116,17 @@ export default function SessionsPage() {
                         </td>
                         <td className="px-5 py-3.5 text-right">
                           <button
+                            type="button"
+                            disabled={revokingId === s.id}
                             onClick={() => handleRevoke(s.id)}
                             title={lang === 'id' ? 'Cabut Sesi' : 'Revoke Session'}
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-red-100 text-red-600 hover:bg-red-50"
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-red-100 text-red-600 hover:bg-red-50 disabled:opacity-50 transition-colors"
                           >
-                            <Trash2 size={14} />
+                            {revokingId === s.id ? (
+                              <Loader2 size={14} className="animate-spin text-red-600" />
+                            ) : (
+                              <Trash2 size={14} />
+                            )}
                           </button>
                         </td>
                       </tr>

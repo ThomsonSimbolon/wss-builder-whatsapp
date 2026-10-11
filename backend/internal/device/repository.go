@@ -82,17 +82,32 @@ func (r *Repository) UpdateStatus(id uint, status string) error {
 }
 
 // UpdateJIDAndPhone sets the JID and phone number after a successful QR scan.
-// Also sets ConnectedAt for warmup tracking.
+// Only sets ConnectedAt if it hasn't been set yet (preserving device warmup age).
 func (r *Repository) UpdateJIDAndPhone(id uint, jid, phone, waMeowID string) error {
 	if err := r.db.Model(&Device{}).Where("id = ?", id).Updates(map[string]interface{}{
-		"jid":         jid,
-		"phone":       phone,
-		"wa_meow_id":  waMeowID,
-		"status":      StatusConnected,
-		"connected_at": gorm.Expr("NOW()"), // Set first connection time for warmup
+		"jid":          jid,
+		"phone":        phone,
+		"wa_meow_id":   waMeowID,
+		"status":       StatusConnected,
+		"connected_at": gorm.Expr("COALESCE(connected_at, NOW())"), // Preserve original first connection time
 	}).Error; err != nil {
 		return fmt.Errorf("device.repository: update jid and phone: %w", err)
 	}
+	return nil
+}
+
+// UpdateWarmupLevels syncs the warmup_level in DB for all devices based on connected_at age.
+func (r *Repository) UpdateWarmupLevels() error {
+	// Level 3: connected for >= 30 days
+	_ = r.db.Model(&Device{}).
+		Where("connected_at IS NOT NULL AND connected_at <= DATE_SUB(NOW(), INTERVAL 30 DAY) AND warmup_level < 3").
+		Update("warmup_level", 3).Error
+
+	// Level 2: connected for >= 7 days but < 30 days
+	_ = r.db.Model(&Device{}).
+		Where("connected_at IS NOT NULL AND connected_at <= DATE_SUB(NOW(), INTERVAL 7 DAY) AND connected_at > DATE_SUB(NOW(), INTERVAL 30 DAY) AND warmup_level < 2").
+		Update("warmup_level", 2).Error
+
 	return nil
 }
 
@@ -140,12 +155,13 @@ func (r *Repository) SoftDelete(id uint) error {
 	return nil
 }
 
-// ListAllForStartup returns all non-deleted devices that have a WaMeowID set,
+// ListAllForStartup returns all non-deleted devices that have a WaMeowID set and are not logged out,
 // used during application startup to restore whatsmeow clients.
 func (r *Repository) ListAllForStartup() ([]Device, error) {
 	var devices []Device
-	if err := r.db.Where("wa_meow_id != ''").Find(&devices).Error; err != nil {
+	if err := r.db.Where("wa_meow_id != '' AND status != ?", StatusLoggedOut).Find(&devices).Error; err != nil {
 		return nil, fmt.Errorf("device.repository: list for startup: %w", err)
 	}
 	return devices, nil
 }
+

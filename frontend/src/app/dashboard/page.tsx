@@ -1,6 +1,6 @@
 'use client';
 
-import { Activity, MessageSquare, Send, Smartphone, Users, Award, CheckCircle, XCircle, Trash2, FileText, ArrowRight, Zap, Info, Shield } from 'lucide-react';
+import { Activity, MessageSquare, Send, Smartphone, Users, Award, CheckCircle, XCircle, Trash2, FileText, ArrowRight, Zap, Info, Shield, Loader2 } from 'lucide-react';
 import { useState, FormEvent, useEffect } from 'react';
 import Link from 'next/link';
 import { DashboardShell } from '@/components/layout/DashboardShell';
@@ -62,6 +62,7 @@ export default function DashboardPage() {
   const [noteContent, setNoteContent] = useState('');
   const [noteNotice, setNoteNotice] = useState<string | null>(null);
   const [noteError, setNoteError] = useState<string | null>(null);
+  const [deletingNoteId, setDeletingNoteId] = useState<number | null>(null);
   const [hrdTab, setHrdTab] = useState<'monitoring' | 'roadmap'>('monitoring');
 
   async function handleCreateNote(e: FormEvent) {
@@ -106,12 +107,15 @@ export default function DashboardPage() {
     if (!window.confirm(trans('hrdNoteConfirmDelete') as string)) return;
     setNoteNotice(null);
     setNoteError(null);
+    setDeletingNoteId(id);
 
     try {
       await deleteNote(id).unwrap();
       setNoteNotice(trans('hrdNoteSuccessDelete') as string);
     } catch (err) {
       setNoteError(lang === 'id' ? 'Gagal menghapus catatan evaluasi.' : 'Failed to delete evaluation note.');
+    } finally {
+      setDeletingNoteId(null);
     }
   }
 
@@ -758,11 +762,12 @@ export default function DashboardPage() {
                                     </div>
                                     <button
                                       type="button"
+                                      disabled={deletingNoteId === note.id}
                                       onClick={() => handleDeleteNote(note.id)}
-                                      className="rounded-md p-1.5 text-ink/40 hover:bg-red-50 hover:text-red-600 transition-colors"
+                                      className="rounded-md p-1.5 text-ink/40 hover:bg-red-50 hover:text-red-600 disabled:opacity-50 transition-colors"
                                       title={lang === 'id' ? 'Hapus Catatan' : 'Delete Note'}
                                     >
-                                      <Trash2 size={14} />
+                                      {deletingNoteId === note.id ? <Loader2 size={14} className="animate-spin text-red-600" /> : <Trash2 size={14} />}
                                     </button>
                                   </div>
                                 );
@@ -834,8 +839,17 @@ export default function DashboardPage() {
                               disabled={creatingNote || !noteContent.trim()}
                               className="flex h-9 items-center justify-center gap-1.5 rounded-lg bg-accent px-4 text-xs font-bold text-white hover:bg-accent/90 disabled:opacity-60 transition-colors shadow-sm"
                             >
-                              <FileText size={14} />
-                              {creatingNote ? trans('loading') : trans('hrdNoteBtnAdd')}
+                              {creatingNote ? (
+                                <>
+                                  <Loader2 size={14} className="animate-spin" />
+                                  <span>{trans('loading')}</span>
+                                </>
+                              ) : (
+                                <>
+                                  <FileText size={14} />
+                                  <span>{trans('hrdNoteBtnAdd')}</span>
+                                </>
+                              )}
                             </button>
                           </form>
                         </div>

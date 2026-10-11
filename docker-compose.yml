@@ -1,5 +1,24 @@
 services:
-  # ── Go Application ───────────────────────────────────────────────────────
+  # ── Next.js Frontend ──────────────────────────────────────────────────────
+  # Di-bind ke localhost port 3100 agar tidak bentrok dengan Laravel / web lain
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-/api/v1}
+        NEXT_PUBLIC_SOCKET_URL: ${NEXT_PUBLIC_SOCKET_URL:-/}
+    container_name: wss-frontend
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3100:3000"
+    depends_on:
+      - app
+    networks:
+      - wss-net
+
+  # ── Go Application (API + Asynq Worker + whatsmeow) ──────────────────────
+  # Di-bind ke localhost port 8080 agar Nginx host VPS bisa me-reverse-proxy
   app:
     build:
       context: ./backend
@@ -7,12 +26,18 @@ services:
     container_name: wss-app
     restart: unless-stopped
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     env_file:
-      - ./backend/.env
+      - .env
     environment:
       DB_HOST: mysql
+      DB_PORT: 3306
       REDIS_HOST: redis
+      REDIS_PORT: 6379
+      WHATSMEOW_DB_PATH: /app/data/whatsmeow.db
+    volumes:
+      # Persistent storage sesi & kunci enkripsi WhatsApp
+      - backend_data:/app/data
     depends_on:
       mysql:
         condition: service_healthy
@@ -21,35 +46,35 @@ services:
     networks:
       - wss-net
 
-  # ── MySQL 8.0 ─────────────────────────────────────────────────────────────
+  # ── MySQL 8.0 (Terisolasi Total di Docker Network) ────────────────────────
+  # TIDAK mengekspos port ke host VPS, sehingga MySQL milik Laravel AMAN 100%
   mysql:
     image: mysql:8.0
     container_name: wss-mysql
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: secret
-      MYSQL_DATABASE: wa_service
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootsecret}
+      MYSQL_DATABASE: ${DB_NAME:-wa_service}
+      MYSQL_USER: ${DB_USER:-wss_user}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-secret}
       MYSQL_CHARACTER_SET_SERVER: utf8mb4
       MYSQL_COLLATION_SERVER: utf8mb4_unicode_ci
-    ports:
-      - "3306:3306"
     volumes:
       - mysql_data:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-psecret"]
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$${MYSQL_ROOT_PASSWORD}"]
       interval: 10s
       timeout: 5s
       retries: 5
     networks:
       - wss-net
 
-  # ── Redis 7 ───────────────────────────────────────────────────────────────
+  # ── Redis 7 (Terisolasi Total di Docker Network) ──────────────────────────
+  # TIDAK mengekspos port ke host VPS, sehingga Redis milik Laravel AMAN 100%
   redis:
     image: redis:7-alpine
     container_name: wss-redis
     restart: unless-stopped
-    ports:
-      - "6379:6379"
     volumes:
       - redis_data:/data
     healthcheck:
@@ -63,6 +88,7 @@ services:
 volumes:
   mysql_data:
   redis_data:
+  backend_data:
 
 networks:
   wss-net:

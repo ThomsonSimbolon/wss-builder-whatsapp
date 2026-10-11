@@ -388,7 +388,8 @@ func (h *Handler) SendManualMessage(c *gin.Context) {
 		return
 	}
 
-	if err := h.svc.SendManualTemplateMessage(c.Request.Context(), contactID, req.DeviceID, req.TemplateID); err != nil {
+	userID := middleware.GetUserID(c)
+	if err := h.svc.SendManualTemplateMessage(c.Request.Context(), userID, contactID, req.DeviceID, req.TemplateID); err != nil {
 		logger.Error("contact.handler: send manual message failed", zap.Error(err))
 		response.InternalError(c)
 		return

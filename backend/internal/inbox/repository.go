@@ -201,10 +201,20 @@ func (r *Repository) UpdateLastMessageAt(conversationID uint, t time.Time, incre
 	return nil
 }
 
+// FindCustomerIDByContactID checks if a customer record exists for the given contact ID.
+func (r *Repository) FindCustomerIDByContactID(contactID uint) (*uint, error) {
+	var custID uint
+	if err := r.db.Table("customers").Select("id").Where("contact_id = ? AND deleted_at IS NULL", contactID).Take(&custID).Error; err != nil {
+		return nil, err
+	}
+	return &custID, nil
+}
+
 // GetCustomerHistory returns conversations for a given customer ID (for the /customers/:id/history endpoint).
+// Matches conversations linked directly via customer_id OR via the customer's contact_id.
 func (r *Repository) GetCustomerHistory(customerID uint, limit int) ([]Conversation, error) {
 	var convs []Conversation
-	if err := r.db.Where("customer_id = ?", customerID).
+	if err := r.db.Where("customer_id = ? OR contact_id = (SELECT contact_id FROM customers WHERE id = ? AND deleted_at IS NULL)", customerID, customerID).
 		Order("last_message_at DESC").
 		Limit(limit).
 		Find(&convs).Error; err != nil {

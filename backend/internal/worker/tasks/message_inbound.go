@@ -22,6 +22,8 @@ type InboundPayload struct {
 	Sender    string `json:"sender"`    // WhatsApp JID of the sender
 	Chat      string `json:"chat"`      // WhatsApp JID of the chat
 	Timestamp int64  `json:"timestamp"` // Unix timestamp
+	Body      string `json:"body"`      // Message text content
+	Type      string `json:"type"`      // Message type (text, image, document, etc.)
 }
 
 // InboundDeps holds dependencies injected into the inbound task handler.

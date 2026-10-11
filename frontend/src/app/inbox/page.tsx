@@ -5,6 +5,7 @@ import {
   Clock,
   ExternalLink,
   HelpCircle,
+  Loader2,
   MessageSquare,
   Send,
   UserCheck,
@@ -30,6 +31,7 @@ import { useGetQuickRepliesQuery } from '@/store/api/quickReplyApi';
 import { useGetUsersQuery } from '@/store/api/userApi';
 import { useGetDevicesQuery } from '@/store/api/deviceApi';
 import { InboxSidebarItemSkeleton, ChatMessageListSkeleton } from '@/components/common/Skeleton';
+import { getFriendlyErrorMessage } from '@/utils/friendlyError';
 
 export default function InboxPage() {
   const currentUser = useAppSelector((state) => state.auth.user);
@@ -47,14 +49,18 @@ export default function InboxPage() {
     assigned_to: assigneeFilter ? Number(assigneeFilter) : undefined,
     device_id: deviceFilter ? Number(deviceFilter) : undefined,
     search: search.trim() || undefined,
+  }, {
+    // Primary updates are pushed instantly via SSE stream.
+    // Fallback polling relaxed from 3s to 25s to save 88% database queries in production.
+    pollingInterval: 25000,
   });
   const { data: usersData } = useGetUsersQuery(undefined, { skip: !isAdmin });
   const { data: devicesData } = useGetDevicesQuery();
   const { data: quickRepliesData } = useGetQuickRepliesQuery();
 
   const [sendMessage, { isLoading: sending }] = useSendMessageMutation();
-  const [assignConversation] = useAssignConversationMutation();
-  const [resolveConversation] = useResolveConversationMutation();
+  const [assignConversation, { isLoading: assigning }] = useAssignConversationMutation();
+  const [resolveConversation, { isLoading: resolving }] = useResolveConversationMutation();
 
   // Component States
   const [selectedConvId, setSelectedConvId] = useState<number | null>(null);
@@ -72,6 +78,7 @@ export default function InboxPage() {
   // Query Messages for Selected Conversation
   const { data: messagesData, isLoading: loadingMessages } = useGetMessagesQuery(selectedConvId ?? 0, {
     skip: !selectedConvId,
+    pollingInterval: 25000,
   });
   const messages = messagesData?.data ?? [];
 
@@ -110,7 +117,7 @@ export default function InboxPage() {
       setIsInternalNote(false);
       setShowQuickReplyPopup(false);
     } catch (err) {
-      alert(lang === 'id' ? 'Gagal mengirim pesan.' : 'Failed to send message.');
+      alert(getFriendlyErrorMessage(err, lang === 'id' ? 'Pesan belum terkirim. Pastikan perangkat WhatsApp Anda aktif.' : 'Failed to send message. Please ensure your device is active.', lang));
     }
   }
 
@@ -141,7 +148,7 @@ export default function InboxPage() {
     try {
       await assignConversation({ conversationId: selectedConvId, userId }).unwrap();
     } catch (err) {
-      alert(lang === 'id' ? 'Gagal mengubah delegasi agen.' : 'Failed to assign agent.');
+      alert(getFriendlyErrorMessage(err, lang === 'id' ? 'Tidak dapat mengalihkan percakapan. Silakan muat ulang halaman.' : 'Failed to assign agent.', lang));
     }
   }
 
@@ -162,7 +169,7 @@ export default function InboxPage() {
     try {
       await resolveConversation(selectedConvId).unwrap();
     } catch (err) {
-      alert(lang === 'id' ? 'Gagal menyelesaikan percakapan.' : 'Failed to resolve conversation.');
+      alert(getFriendlyErrorMessage(err, lang === 'id' ? 'Gagal menyelesaikan percakapan. Silakan coba kembali.' : 'Failed to resolve conversation.', lang));
     }
   }
 
@@ -579,11 +586,11 @@ export default function InboxPage() {
                       <button
                         type="submit"
                         disabled={sending || !replyText.trim()}
-                        className={`h-10 w-10 shrink-0 flex items-center justify-center rounded-md text-white shadow-sm disabled:opacity-60 ${
+                        className={`h-10 w-10 shrink-0 flex items-center justify-center rounded-md text-white shadow-sm disabled:opacity-60 transition-colors ${
                           isInternalNote ? 'bg-amber-600' : 'bg-accent'
                         }`}
                       >
-                        <Send size={16} />
+                        {sending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
                       </button>
                     </form>
                   </div>
@@ -628,18 +635,20 @@ export default function InboxPage() {
                           {selectedConv.assigned_to === currentUser?.id ? (
                             <button
                               type="button"
+                              disabled={assigning}
                               onClick={() => handleAssign(undefined)}
-                              className="flex h-8 items-center gap-1.5 rounded-md border border-red-200 px-3 text-xs text-red-600 hover:bg-red-50"
+                              className="flex h-8 items-center gap-1.5 rounded-md border border-red-200 px-3 text-xs text-red-600 hover:bg-red-50 disabled:opacity-50 transition-colors"
                             >
-                              <UserX size={13} /> {lang === 'id' ? 'Lepas Delegasi' : 'Release Assignment'}
+                              {assigning ? <Loader2 size={13} className="animate-spin" /> : <UserX size={13} />} {lang === 'id' ? 'Lepas Delegasi' : 'Release Assignment'}
                             </button>
                           ) : (
                             <button
                               type="button"
+                              disabled={assigning}
                               onClick={() => handleAssign(currentUser?.id)}
-                              className="flex h-8 items-center gap-1.5 rounded-md bg-accent px-3 text-xs text-white hover:bg-accent/90"
+                              className="flex h-8 items-center gap-1.5 rounded-md bg-accent px-3 text-xs text-white hover:bg-accent/90 disabled:opacity-50 transition-colors"
                             >
-                              <UserCheck size={13} /> {lang === 'id' ? 'Ambil Alih Chat' : 'Assign to Me'}
+                              {assigning ? <Loader2 size={13} className="animate-spin" /> : <UserCheck size={13} />} {lang === 'id' ? 'Ambil Alih Chat' : 'Assign to Me'}
                             </button>
                           )}
                         </div>
@@ -648,10 +657,11 @@ export default function InboxPage() {
                       {selectedConv.status === 'open' ? (
                         <button
                           type="button"
+                          disabled={resolving}
                           onClick={handleResolve}
-                          className="flex h-8 items-center gap-1.5 rounded-md border border-green-200 px-3 text-xs text-green-700 hover:bg-green-50"
+                          className="flex h-8 items-center gap-1.5 rounded-md border border-green-200 px-3 text-xs text-green-700 hover:bg-green-50 disabled:opacity-50 transition-colors"
                         >
-                          <CheckCircle2 size={13} /> {lang === 'id' ? 'Selesaikan' : 'Resolve'}
+                          {resolving ? <Loader2 size={13} className="animate-spin" /> : <CheckCircle2 size={13} />} {lang === 'id' ? 'Selesaikan' : 'Resolve'}
                         </button>
                       ) : null}
                     </div>
@@ -775,7 +785,7 @@ export default function InboxPage() {
                               : 'bg-accent hover:bg-accent/90'
                           }`}
                         >
-                          <Send size={16} />
+                          {sending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
                         </button>
                       </form>
                     </div>

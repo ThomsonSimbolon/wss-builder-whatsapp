@@ -48,9 +48,9 @@ type Conversation struct {
 	ContactID     uint       `gorm:"not null;index"       json:"contact_id"`
 	CustomerID    *uint      `gorm:"index"                json:"customer_id,omitempty"` // Set when CS assigns
 	AssignedTo    *uint      `gorm:"index"                json:"assigned_to,omitempty"` // FK → users.id
-	Status        string     `gorm:"not null;default:'unassigned';size:20" json:"status"`
+	Status        string     `gorm:"not null;default:'unassigned';size:20;index" json:"status"`
 	WaID          string     `gorm:"index;size:100"       json:"wa_id,omitempty"` // WhatsApp chat JID
-	LastMessageAt *time.Time `                            json:"last_message_at,omitempty"`
+	LastMessageAt *time.Time `gorm:"index"                json:"last_message_at,omitempty"`
 	UnreadCount   int        `gorm:"default:0"            json:"unread_count"`
 
 	// Virtual fields and relations (populated via select/join and preloading)
@@ -77,7 +77,7 @@ type Message struct {
 	Body           string `gorm:"type:text"            json:"body,omitempty"`
 	MediaURL       string `gorm:"size:1024"            json:"media_url,omitempty"`
 	WaMsgID        string `gorm:"index;size:100"       json:"wa_msg_id,omitempty"`
-	Status         string `gorm:"not null;default:'sent';size:20" json:"status"`
+	Status         string `gorm:"not null;default:'sent';size:20;index" json:"status"`
 	FailReason     string `gorm:"size:512"             json:"fail_reason,omitempty"`
 	ResponseTime   *int   `gorm:"default:null"         json:"response_time,omitempty"` // tracks SLA latency in seconds
 	IsInternalNote bool   `gorm:"default:false"       json:"is_internal_note"` // CS internal note vs customer reply

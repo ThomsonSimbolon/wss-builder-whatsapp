@@ -1,6 +1,6 @@
 'use client';
 
-import { Eye, FileSpreadsheet, Plus, Star, Search, ShieldAlert, Upload, Users, Send, X, Download } from 'lucide-react';
+import { Eye, FileSpreadsheet, Loader2, Plus, Star, Search, ShieldAlert, Upload, Users, Send, X, Download } from 'lucide-react';
 import { FormEvent, useMemo, useState } from 'react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { DashboardShell } from '@/components/layout/DashboardShell';
@@ -12,6 +12,7 @@ import { useGetDevicesQuery } from '@/store/api/deviceApi';
 import { useGetTemplatesQuery } from '@/store/api/templateApi';
 import { useAppSelector } from '@/store/hooks';
 import { Pagination } from '@/components/common/Pagination';
+import { getFriendlyErrorMessage } from '@/utils/friendlyError';
 
 type PreviewResult = {
   segmentId: string;
@@ -19,14 +20,8 @@ type PreviewResult = {
   sample: { id: string; name: string | null; phoneNumber: string }[];
 };
 
-type ApiError = {
-  data?: { error?: { message?: string } };
-  error?: string;
-};
-
 function getErrorMessage(error: unknown, fallback: string) {
-  const apiError = error as ApiError;
-  return apiError?.data?.error?.message ?? apiError?.error ?? fallback;
+  return getFriendlyErrorMessage(error, fallback);
 }
 
 function parseLabels(value: string) {
@@ -408,8 +403,9 @@ export default function ContactsPage() {
                     Label
                     <input name="labels" className="h-10 rounded-md border border-line px-3 text-sm outline-none focus:border-accent" placeholder="lead, vip" />
                   </label>
-                  <button type="submit" disabled={creatingContact} className="flex h-10 items-center justify-center gap-2 rounded-md bg-accent px-4 text-sm font-medium text-white disabled:opacity-60">
-                    <Plus size={16} /> {creatingContact ? (lang === 'id' ? 'Menyimpan...' : 'Saving...') : (lang === 'id' ? 'Tambah Kontak' : 'Add Contact')}
+                  <button type="submit" disabled={creatingContact} className="flex h-10 items-center justify-center gap-2 rounded-md bg-accent px-4 text-sm font-medium text-white disabled:opacity-60 transition-colors">
+                    {creatingContact ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />}
+                    <span>{creatingContact ? (lang === 'id' ? 'Menyimpan...' : 'Saving...') : (lang === 'id' ? 'Tambah Kontak' : 'Add Contact')}</span>
                   </button>
                 </form>
               </section>
@@ -427,9 +423,9 @@ export default function ContactsPage() {
                       className="sr-only"
                       onChange={(e) => {
                         if (e.target.files && e.target.files[0]) {
-                          setSelectedFile(e.target.files[0]);
+                           setSelectedFile(e.target.files[0]);
                         } else {
-                          setSelectedFile(null);
+                           setSelectedFile(null);
                         }
                       }}
                     />
@@ -464,8 +460,9 @@ export default function ContactsPage() {
                       </label>
                     )}
                   </div>
-                  <button type="submit" disabled={importingContacts} className="flex h-10 items-center justify-center gap-2 rounded-md bg-accent px-4 text-sm font-medium text-white disabled:opacity-60">
-                    <Upload size={16} /> {importingContacts ? (lang === 'id' ? 'Mengimport...' : 'Importing...') : (lang === 'id' ? 'Import Kontak' : 'Import Contacts')}
+                  <button type="submit" disabled={importingContacts} className="flex h-10 items-center justify-center gap-2 rounded-md bg-accent px-4 text-sm font-medium text-white disabled:opacity-60 transition-colors">
+                    {importingContacts ? <Loader2 size={16} className="animate-spin" /> : <Upload size={16} />}
+                    <span>{importingContacts ? (lang === 'id' ? 'Mengimport...' : 'Importing...') : (lang === 'id' ? 'Import Kontak' : 'Import Contacts')}</span>
                   </button>
                 </form>
               </section>
@@ -513,8 +510,9 @@ export default function ContactsPage() {
                     <option value="TRUE">{lang === 'id' ? 'Sudah opt-out' : 'Opted out'}</option>
                   </select>
                 </label>
-                <button type="submit" disabled={creatingSegment || previewingSegment} className="flex h-10 items-center justify-center gap-2 rounded-md bg-accent px-4 text-sm font-medium text-white disabled:opacity-60">
-                  <Plus size={16} /> {creatingSegment ? (lang === 'id' ? 'Membuat...' : 'Creating...') : (lang === 'id' ? 'Buat Segment' : 'Create Segment')}
+                <button type="submit" disabled={creatingSegment || previewingSegment} className="flex h-10 items-center justify-center gap-2 rounded-md bg-accent px-4 text-sm font-medium text-white disabled:opacity-60 transition-colors">
+                  {creatingSegment ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />}
+                  <span>{creatingSegment ? (lang === 'id' ? 'Membuat...' : 'Creating...') : (lang === 'id' ? 'Buat Segment' : 'Create Segment')}</span>
                 </button>
               </form>
             </div>
@@ -539,8 +537,9 @@ export default function ContactsPage() {
                     <p className="font-medium text-ink">{segment.name}</p>
                     <p className="mt-1 break-words text-sm text-ink/60">{JSON.stringify(segment.filters)}</p>
                   </div>
-                  <button type="button" disabled={previewingSegment} onClick={() => handlePreview(segment)} className="flex h-9 items-center justify-center gap-2 rounded-md border border-line px-3 text-sm text-ink/70 hover:bg-surface disabled:opacity-60">
-                    <Eye size={16} /> Preview
+                  <button type="button" disabled={previewingSegment} onClick={() => handlePreview(segment)} className="flex h-9 items-center justify-center gap-2 rounded-md border border-line px-3 text-sm text-ink/70 hover:bg-surface disabled:opacity-60 transition-colors">
+                    {previewingSegment ? <Loader2 size={15} className="animate-spin" /> : <Eye size={16} />}
+                    <span>Preview</span>
                   </button>
                 </div>
               ))}
@@ -641,9 +640,16 @@ export default function ContactsPage() {
                 <button
                   disabled={sendingManual || !selectedDeviceId || !selectedTemplateId}
                   onClick={handleSendManualMessage}
-                  className="h-10 rounded-lg bg-emerald-600 px-5 text-sm font-semibold text-white shadow-md hover:bg-emerald-700 disabled:opacity-50 transition-colors"
+                  className="flex h-10 items-center justify-center gap-2 rounded-lg bg-emerald-600 px-5 text-sm font-semibold text-white shadow-md hover:bg-emerald-700 disabled:opacity-50 transition-colors"
                 >
-                  {sendingManual ? (lang === 'id' ? 'Mengirim...' : 'Sending...') : (lang === 'id' ? 'Kirim' : 'Send')}
+                  {sendingManual ? (
+                    <>
+                      <Loader2 size={16} className="animate-spin" />
+                      <span>{lang === 'id' ? 'Mengirim...' : 'Sending...'}</span>
+                    </>
+                  ) : (
+                    <span>{lang === 'id' ? 'Kirim' : 'Send'}</span>
+                  )}
                 </button>
               </div>
             </div>

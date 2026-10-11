@@ -14,6 +14,7 @@ import {
   User,
   UserCheck,
   X,
+  Loader2,
 } from 'lucide-react';
 import { FormEvent, useMemo, useState } from 'react';
 import { PageHeader } from '@/components/common/PageHeader';
@@ -146,11 +147,12 @@ export default function TicketsPage() {
   });
 
   const [createTicket, { isLoading: creating }] = useCreateTicketMutation();
-  const [assignTicket] = useAssignTicketMutation();
-  const [resolveTicket] = useResolveTicketMutation();
-  const [closeTicket] = useCloseTicketMutation();
-  const [createComment] = useCreateTicketCommentMutation();
+  const [assignTicket, { isLoading: assigningTicket }] = useAssignTicketMutation();
+  const [resolveTicket, { isLoading: resolvingTicket }] = useResolveTicketMutation();
+  const [closeTicket, { isLoading: closingTicket }] = useCloseTicketMutation();
+  const [createComment, { isLoading: creatingComment }] = useCreateTicketCommentMutation();
   const [deleteComment] = useDeleteTicketCommentMutation();
+  const [deletingCommentId, setDeletingCommentId] = useState<number | null>(null);
 
   const tickets = ticketsRes?.data ?? [];
   const meta = ticketsRes?.meta;
@@ -227,10 +229,13 @@ export default function TicketsPage() {
 
   async function handleDeleteComment(commentId: number) {
     if (!selectedTicketId) return;
+    setDeletingCommentId(commentId);
     try {
       await deleteComment({ ticketId: selectedTicketId, commentId }).unwrap();
     } catch (err) {
       console.error('Failed to delete comment:', err);
+    } finally {
+      setDeletingCommentId(null);
     }
   }
 
@@ -468,9 +473,16 @@ export default function TicketsPage() {
                   <button
                     type="submit"
                     disabled={creating || !formTitle.trim()}
-                    className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent/90 disabled:opacity-60"
+                    className="flex items-center justify-center gap-1.5 rounded-md bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent/90 disabled:opacity-60 transition-colors"
                   >
-                    {creating ? (lang === 'id' ? 'Membuat...' : 'Creating...') : (lang === 'id' ? 'Buat Tiket' : 'Create Ticket')}
+                    {creating ? (
+                      <>
+                        <Loader2 size={15} className="animate-spin" />
+                        <span>{lang === 'id' ? 'Membuat...' : 'Creating...'}</span>
+                      </>
+                    ) : (
+                      <span>{lang === 'id' ? 'Buat Tiket' : 'Create Ticket'}</span>
+                    )}
                   </button>
                 </div>
               </form>
@@ -633,19 +645,21 @@ export default function TicketsPage() {
                       {(detail.ticket.status === 'open' || detail.ticket.status === 'in_progress') && (
                         <button
                           type="button"
+                          disabled={resolvingTicket}
                           onClick={() => handleResolve(detail.ticket.id)}
-                          className="flex h-9 items-center gap-1.5 rounded-md border border-green-200 px-3 text-sm text-green-700 hover:bg-green-50"
+                          className="flex h-9 items-center gap-1.5 rounded-md border border-green-200 px-3 text-sm text-green-700 hover:bg-green-50 disabled:opacity-50 transition-colors"
                         >
-                          <CheckCircle2 size={14} /> Resolve
+                          {resolvingTicket ? <Loader2 size={14} className="animate-spin text-green-700" /> : <CheckCircle2 size={14} />} <span>Resolve</span>
                         </button>
                       )}
                       {(['open', 'in_progress', 'resolved'] as const).includes(detail.ticket.status) && (
                         <button
                           type="button"
+                          disabled={closingTicket}
                           onClick={() => handleClose(detail.ticket.id)}
-                          className="flex h-9 items-center gap-1.5 rounded-md border border-slate-200 px-3 text-sm text-slate-700 hover:bg-slate-50"
+                          className="flex h-9 items-center gap-1.5 rounded-md border border-slate-200 px-3 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50 transition-colors"
                         >
-                          <X size={14} /> Close
+                          {closingTicket ? <Loader2 size={14} className="animate-spin text-slate-700" /> : <X size={14} />} <span>Close</span>
                         </button>
                       )}
                     </div>
@@ -676,10 +690,11 @@ export default function TicketsPage() {
                           {isAdmin && (
                             <button
                               type="button"
+                              disabled={deletingCommentId === comment.id}
                               onClick={() => handleDeleteComment(comment.id)}
-                              className="text-ink/40 hover:text-red-500"
+                              className="text-ink/40 hover:text-red-500 disabled:opacity-50 transition-colors"
                             >
-                              <X size={12} />
+                              {deletingCommentId === comment.id ? <Loader2 size={12} className="animate-spin text-red-500" /> : <X size={12} />}
                             </button>
                           )}
                         </div>
@@ -717,10 +732,10 @@ export default function TicketsPage() {
                         <button
                           type="button"
                           onClick={handleAddComment}
-                          disabled={!commentText.trim()}
-                          className="h-10 w-10 shrink-0 flex items-center justify-center rounded-md bg-accent text-white hover:bg-accent/90 disabled:opacity-60"
+                          disabled={creatingComment || !commentText.trim()}
+                          className="h-10 w-10 shrink-0 flex items-center justify-center rounded-md bg-accent text-white hover:bg-accent/90 disabled:opacity-60 transition-colors"
                         >
-                          <Plus size={16} />
+                          {creatingComment ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />}
                         </button>
                       </div>
                     </div>

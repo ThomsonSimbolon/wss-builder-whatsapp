@@ -62,6 +62,10 @@ func (s *Service) Create(input CreateCustomerInput) (*Customer, error) {
 	if err := s.repo.Create(c); err != nil {
 		return nil, fmt.Errorf("customer.service: create: %w", err)
 	}
+
+	// Link any existing unlinked conversations for this contact
+	_ = s.repo.LinkConversations(c.ContactID, c.ID)
+
 	return c, nil
 }
 

@@ -9,20 +9,29 @@ import (
 	"mime/multipart"
 	"strings"
 
-	"github.com/wss-builder/backend/internal/device"
 	"github.com/xuri/excelize/v2"
-	"go.mau.fi/whatsmeow/types"
 	"gorm.io/gorm"
 )
 
+// OutboundMessageSender defines the interface for queuing outbound messages via inbox and asynq.
+type OutboundMessageSender interface {
+	SendManualMessage(ctx context.Context, senderID uint, deviceID uint, contactID uint, waID string, text string) error
+}
+
 // Service contains business logic for contact management.
 type Service struct {
-	repo *Repository
+	repo           *Repository
+	outboundSender OutboundMessageSender
 }
 
 // NewService creates a new contact service.
 func NewService(repo *Repository) *Service {
 	return &Service{repo: repo}
+}
+
+// SetOutboundSender injects the outbound sender dependency.
+func (s *Service) SetOutboundSender(sender OutboundMessageSender) {
+	s.outboundSender = sender
 }
 
 // ─── DTOs ─────────────────────────────────────────────────────────────────────
@@ -392,8 +401,8 @@ func getField(row []string, headerMap map[string]int, field string) string {
 }
 
 // SendManualTemplateMessage sends a single message to a contact using a template.
-func (s *Service) SendManualTemplateMessage(ctx context.Context, contactID uint, deviceID uint, templateID uint) error {
-	// 1. Get contact JID & Phone
+func (s *Service) SendManualTemplateMessage(ctx context.Context, senderID uint, contactID uint, deviceID uint, templateID uint) error {
+	// 1. Get contact
 	c, err := s.repo.FindByID(contactID)
 	if err != nil {
 		return fmt.Errorf("contact.service: send manual template msg: find contact: %w", err)
@@ -405,21 +414,24 @@ func (s *Service) SendManualTemplateMessage(ctx context.Context, contactID uint,
 		return fmt.Errorf("contact.service: send manual template msg: find template: %w", err)
 	}
 
-	// 3. Keep only digits from phone number and build JID
+	// 3. Interpolate variables (e.g. {{name}})
+	rendered := strings.ReplaceAll(content, "{{name}}", c.Name)
+
+	// 4. Keep only digits from phone number and build WhatsApp JID
 	var cleanPhone strings.Builder
 	for _, r := range c.Phone {
 		if r >= '0' && r <= '9' {
 			cleanPhone.WriteRune(r)
 		}
 	}
-	recipientJID, err := types.ParseJID(cleanPhone.String() + "@s.whatsapp.net")
-	if err != nil {
-		return fmt.Errorf("contact.service: send manual template msg: invalid phone: %w", err)
+	waID := cleanPhone.String() + "@s.whatsapp.net"
+
+	// 5. Send via OutboundMessageSender (inbox + asynq)
+	if s.outboundSender == nil {
+		return errors.New("contact.service: outbound message sender is not configured")
 	}
 
-	// 4. Get device manager and send message synchronously
-	mgr := device.GetManager()
-	return mgr.SendMessage(ctx, deviceID, recipientJID, content)
+	return s.outboundSender.SendManualMessage(ctx, senderID, deviceID, contactID, waID, rendered)
 }
 
 // ─── Sentinel errors ──────────────────────────────────────────────────────────

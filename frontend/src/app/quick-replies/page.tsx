@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { MessageCircle, Plus, Trash2, Edit, X } from 'lucide-react';
+import { MessageCircle, Plus, Trash2, Edit, X, Loader2 } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { RoleGate } from '@/components/common/RoleGate';
@@ -18,9 +18,10 @@ import {
 export default function QuickRepliesPage() {
   const [page, setPage] = useState(1);
   const { data: qrsRes, isLoading, refetch } = useGetQuickRepliesQuery({ page, limit: 10 });
-  const [createQR] = useCreateQuickReplyMutation();
-  const [updateQR] = useUpdateQuickReplyMutation();
+  const [createQR, { isLoading: creatingQR }] = useCreateQuickReplyMutation();
+  const [updateQR, { isLoading: updatingQR }] = useUpdateQuickReplyMutation();
   const [deleteQR] = useDeleteQuickReplyMutation();
+  const [deletingQRId, setDeletingQRId] = useState<number | null>(null);
   const { lang, t: trans } = useTranslation();
 
   const [showModal, setShowModal] = useState(false);
@@ -76,11 +77,14 @@ export default function QuickRepliesPage() {
       ? 'Apakah Anda yakin ingin menghapus quick reply ini?' 
       : 'Are you sure you want to delete this quick reply?';
     if (confirm(confirmMsg)) {
+      setDeletingQRId(id);
       try {
         await deleteQR(id).unwrap();
         refetch();
       } catch (err) {
         alert(lang === 'id' ? 'Gagal menghapus.' : 'Failed to delete.');
+      } finally {
+        setDeletingQRId(null);
       }
     }
   }
@@ -147,11 +151,17 @@ export default function QuickRepliesPage() {
                           <Edit size={14} />
                         </button>
                         <button
+                          type="button"
+                          disabled={deletingQRId === qr.id}
                           onClick={() => handleDelete(qr.id)}
-                          className="flex h-8 w-8 items-center justify-center rounded-md border border-red-100 text-red-600 hover:bg-red-50"
+                          className="flex h-8 w-8 items-center justify-center rounded-md border border-red-100 text-red-600 hover:bg-red-50 disabled:opacity-50 transition-colors"
                           title={lang === 'id' ? 'Hapus Template' : 'Delete Template'}
                         >
-                          <Trash2 size={14} />
+                          {deletingQRId === qr.id ? (
+                            <Loader2 size={14} className="animate-spin text-red-600" />
+                          ) : (
+                            <Trash2 size={14} />
+                          )}
                         </button>
                       </div>
                     </div>
@@ -244,9 +254,17 @@ export default function QuickRepliesPage() {
                     </button>
                     <button
                       type="submit"
-                      className="rounded-md bg-accent px-4 py-2 text-xs font-semibold text-white hover:bg-accent/90"
+                      disabled={creatingQR || updatingQR}
+                      className="flex items-center justify-center gap-1.5 rounded-md bg-accent px-4 py-2 text-xs font-semibold text-white hover:bg-accent/90 disabled:opacity-60 transition-colors"
                     >
-                      {trans('btnSave')}
+                      {creatingQR || updatingQR ? (
+                        <>
+                          <Loader2 size={14} className="animate-spin" />
+                          <span>{trans('loading')}</span>
+                        </>
+                      ) : (
+                        <span>{trans('btnSave')}</span>
+                      )}
                     </button>
                   </div>
                 </form>

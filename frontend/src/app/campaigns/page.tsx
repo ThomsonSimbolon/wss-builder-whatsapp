@@ -1,7 +1,7 @@
 'use client';
 
 import {
-  AlertCircle, CheckCircle2, Clipboard, Clock, FileSpreadsheet,
+  AlertCircle, CheckCircle2, Clipboard, Clock, FileSpreadsheet, Loader2,
   Pause, Play, Plus, RefreshCw, Send, Trash2, User, X,
 } from 'lucide-react';
 import { FormEvent, useMemo, useState } from 'react';
@@ -20,15 +20,10 @@ import {
   useResumeCampaignMutation,
   useStartCampaignMutation,
 } from '@/store/api/campaignApi';
-
-type ApiError = {
-  data?: { error?: { message?: string } };
-  error?: string;
-};
+import { getFriendlyErrorMessage } from '@/utils/friendlyError';
 
 function getErrorMessage(error: unknown, fallback: string) {
-  const apiError = error as ApiError;
-  return apiError?.data?.error?.message ?? apiError?.error ?? fallback;
+  return getFriendlyErrorMessage(error, fallback);
 }
 
 export default function CampaignsPage() {
@@ -51,6 +46,8 @@ export default function CampaignsPage() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [actionLoadingCampId, setActionLoadingCampId] = useState<number | null>(null);
+  const [actionType, setActionType] = useState<'start' | 'pause' | 'resume' | 'delete' | null>(null);
 
   // Wizard form states
   const [step, setStep] = useState(1);
@@ -213,40 +210,60 @@ export default function CampaignsPage() {
 
   // Control Actions
   async function handleStart(id: number) {
+    setActionLoadingCampId(id);
+    setActionType('start');
     try {
       await startCampaign(id).unwrap();
       setNotice('Campaign berhasil dijalankan.');
     } catch (err) {
       alert(getErrorMessage(err, 'Gagal menjalankan campaign.'));
+    } finally {
+      setActionLoadingCampId(null);
+      setActionType(null);
     }
   }
 
   async function handlePause(id: number) {
+    setActionLoadingCampId(id);
+    setActionType('pause');
     try {
       await pauseCampaign(id).unwrap();
       setNotice('Campaign berhasil dijeda.');
     } catch (err) {
       alert(getErrorMessage(err, 'Gagal menjeda campaign.'));
+    } finally {
+      setActionLoadingCampId(null);
+      setActionType(null);
     }
   }
 
   async function handleResume(id: number) {
+    setActionLoadingCampId(id);
+    setActionType('resume');
     try {
       await resumeCampaign(id).unwrap();
       setNotice('Campaign berhasil dilanjutkan.');
     } catch (err) {
       alert(getErrorMessage(err, 'Gagal melanjutkan campaign.'));
+    } finally {
+      setActionLoadingCampId(null);
+      setActionType(null);
     }
   }
 
   async function handleDelete(id: number) {
     if (!confirm('Apakah Anda yakin ingin menghapus campaign ini?')) return;
+    setActionLoadingCampId(id);
+    setActionType('delete');
     try {
       await deleteCampaign(id).unwrap();
       setNotice('Campaign berhasil dihapus.');
       if (selectedCampaignId === id) setSelectedCampaignId(null);
     } catch (err) {
       alert(getErrorMessage(err, 'Gagal menghapus campaign.'));
+    } finally {
+      setActionLoadingCampId(null);
+      setActionType(null);
     }
   }
 
@@ -373,38 +390,65 @@ export default function CampaignsPage() {
                           <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
                             {(camp.status === 'draft' || camp.status === 'scheduled' || camp.status === 'failed') && (
                               <button
+                                type="button"
+                                disabled={actionLoadingCampId === camp.id}
                                 onClick={() => handleStart(camp.id)}
-                                className="flex h-7 items-center gap-1 rounded bg-accent px-2.5 text-[11px] font-medium text-white hover:bg-accent/90"
+                                className="flex h-7 items-center gap-1 rounded bg-accent px-2.5 text-[11px] font-medium text-white hover:bg-accent/90 disabled:opacity-50 transition-colors"
                                 title="Jalankan Campaign"
                               >
-                                <Play size={10} fill="white" /> Kirim
+                                {actionLoadingCampId === camp.id && actionType === 'start' ? (
+                                  <Loader2 size={11} className="animate-spin" />
+                                ) : (
+                                  <Play size={10} fill="white" />
+                                )}
+                                <span>Kirim</span>
                               </button>
                             )}
                             {camp.status === 'running' && (
                               <button
+                                type="button"
+                                disabled={actionLoadingCampId === camp.id}
                                 onClick={() => handlePause(camp.id)}
-                                className="flex h-7 items-center gap-1 rounded bg-amber-500 px-2.5 text-[11px] font-medium text-white hover:bg-amber-600"
+                                className="flex h-7 items-center gap-1 rounded bg-amber-500 px-2.5 text-[11px] font-medium text-white hover:bg-amber-600 disabled:opacity-50 transition-colors"
                                 title="Jeda Campaign"
                               >
-                                <Pause size={10} fill="white" /> Jeda
+                                {actionLoadingCampId === camp.id && actionType === 'pause' ? (
+                                  <Loader2 size={11} className="animate-spin" />
+                                ) : (
+                                  <Pause size={10} fill="white" />
+                                )}
+                                <span>Jeda</span>
                               </button>
                             )}
                             {camp.status === 'paused' && (
                               <button
+                                type="button"
+                                disabled={actionLoadingCampId === camp.id}
                                 onClick={() => handleResume(camp.id)}
-                                className="flex h-7 items-center gap-1 rounded bg-green-600 px-2.5 text-[11px] font-medium text-white hover:bg-green-700"
+                                className="flex h-7 items-center gap-1 rounded bg-green-600 px-2.5 text-[11px] font-medium text-white hover:bg-green-700 disabled:opacity-50 transition-colors"
                                 title="Lanjutkan Campaign"
                               >
-                                <Play size={10} fill="white" /> Lanjut
+                                {actionLoadingCampId === camp.id && actionType === 'resume' ? (
+                                  <Loader2 size={11} className="animate-spin" />
+                                ) : (
+                                  <Play size={10} fill="white" />
+                                )}
+                                <span>Lanjut</span>
                               </button>
                             )}
                             {camp.status !== 'running' && (
                               <button
+                                type="button"
+                                disabled={actionLoadingCampId === camp.id}
                                 onClick={() => handleDelete(camp.id)}
-                                className="flex h-7 w-7 items-center justify-center rounded border border-red-200 text-red-700 hover:bg-red-50"
+                                className="flex h-7 w-7 items-center justify-center rounded border border-red-200 text-red-700 hover:bg-red-50 disabled:opacity-50 transition-colors"
                                 title="Hapus Campaign"
                               >
-                                <Trash2 size={13} />
+                                {actionLoadingCampId === camp.id && actionType === 'delete' ? (
+                                  <Loader2 size={12} className="animate-spin" />
+                                ) : (
+                                  <Trash2 size={13} />
+                                )}
                               </button>
                             )}
                           </div>
@@ -843,9 +887,16 @@ export default function CampaignsPage() {
                       type="button"
                       disabled={creating}
                       onClick={handleSubmitCampaign}
-                      className="h-10 rounded-md bg-accent px-5 text-sm font-medium text-white shadow-sm hover:bg-accent/90 disabled:opacity-60"
+                      className="flex h-10 items-center justify-center gap-2 rounded-md bg-accent px-5 text-sm font-medium text-white shadow-sm hover:bg-accent/90 disabled:opacity-60 transition-colors"
                     >
-                      {creating ? 'Menyimpan...' : 'Simpan & Blast'}
+                      {creating ? (
+                        <>
+                          <Loader2 size={16} className="animate-spin" />
+                          <span>Menyimpan...</span>
+                        </>
+                      ) : (
+                        <span>Simpan & Blast</span>
+                      )}
                     </button>
                   )}
                 </div>

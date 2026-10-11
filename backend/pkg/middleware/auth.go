@@ -48,20 +48,22 @@ func AuthMiddleware(accessSecret string) gin.HandlerFunc {
 			return
 		}
 
-		// 2. Fallback to standard Authorization Bearer token validation
+		// 2. Authorization Bearer token or query token (for SSE EventSource)
+		var tokenStr string
 		authHeader := c.GetHeader("Authorization")
-		if authHeader == "" {
-			response.Unauthorized(c, "Authorization header or X-API-Key is required")
-			return
+		if authHeader != "" {
+			parts := strings.SplitN(authHeader, " ", 2)
+			if len(parts) == 2 && strings.EqualFold(parts[0], "Bearer") {
+				tokenStr = parts[1]
+			}
+		} else if queryToken := c.Query("token"); queryToken != "" {
+			tokenStr = queryToken
 		}
 
-		parts := strings.SplitN(authHeader, " ", 2)
-		if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
-			response.Unauthorized(c, "Authorization header format must be: Bearer <token>")
+		if tokenStr == "" {
+			response.Unauthorized(c, "Authorization header, X-API-Key, or token parameter is required")
 			return
 		}
-
-		tokenStr := parts[1]
 		claims := &Claims{}
 
 		token, err := jwt.ParseWithClaims(tokenStr, claims, func(t *jwt.Token) (interface{}, error) {

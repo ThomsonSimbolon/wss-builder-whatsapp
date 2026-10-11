@@ -140,22 +140,6 @@ func (s *Service) CreateCampaign(input CreateInput) (*Campaign, error) {
 		return nil, errors.New("device id is required")
 	}
 
-	// === ANTI-BAN: Cooldown Period Check (Fase 3) ===
-	// Prevent creating new campaigns too quickly after the last one
-	if s.redis != nil {
-		cooldownKey := fmt.Sprintf("campaign:device:%d:last_campaign", input.DeviceID)
-		lastCampaign, err := s.redis.Get(context.Background(), cooldownKey).Time()
-		if err == nil {
-			cooldownDuration := 30 * time.Minute // Minimum 30 minutes between campaigns
-			if time.Since(lastCampaign) < cooldownDuration {
-				waitTime := cooldownDuration - time.Since(lastCampaign)
-				return nil, fmt.Errorf("cooldown period active: wait %s before creating a new campaign",
-					waitTime.Round(time.Minute))
-			}
-		}
-	}
-	// === END COOLDOWN CHECK ===
-
 	delayMin := input.DelayMin
 	if delayMin <= 0 {
 		delayMin = 5
@@ -189,14 +173,6 @@ func (s *Service) CreateCampaign(input CreateInput) (*Campaign, error) {
 	if err := s.repo.Create(campaign, recipients); err != nil {
 		return nil, err
 	}
-
-	// === ANTI-BAN: Set Cooldown Key (Fase 3) ===
-	if s.redis != nil {
-		cooldownKey := fmt.Sprintf("campaign:device:%d:last_campaign", input.DeviceID)
-		// Set with 1 hour expiry (cooldown period is 30 min, but give some buffer)
-		s.redis.Set(context.Background(), cooldownKey, time.Now(), 1*time.Hour)
-	}
-	// === END COOLDOWN KEY ===
 
 	// If scheduled for later, set status to scheduled
 	if campaign.ScheduledAt != nil && campaign.ScheduledAt.After(time.Now()) {
@@ -244,9 +220,30 @@ func (s *Service) StartCampaign(id uint) (*Campaign, error) {
 		return nil, fmt.Errorf("cannot start campaign from status %s", c.Status)
 	}
 
+	// === ANTI-BAN: Cooldown Period Check ===
+	// Ensure device is not on active cooldown from another recent blast
+	if s.redis != nil {
+		cooldownKey := fmt.Sprintf("campaign:device:%d:last_campaign", c.DeviceID)
+		lastCampaign, err := s.redis.Get(context.Background(), cooldownKey).Time()
+		if err == nil {
+			cooldownDuration := 30 * time.Minute // 30 minutes between active blasts
+			if time.Since(lastCampaign) < cooldownDuration {
+				waitTime := cooldownDuration - time.Since(lastCampaign)
+				return nil, fmt.Errorf("perangkat sedang dalam masa jeda aman (cooldown) anti-ban. Tunggu %s sebelum memulai kampanye baru",
+					waitTime.Round(time.Minute))
+			}
+		}
+	}
+
 	c.Status = StatusRunning
 	if err := s.repo.Update(c); err != nil {
 		return nil, err
+	}
+
+	// === ANTI-BAN: Activate Cooldown Key ===
+	if s.redis != nil {
+		cooldownKey := fmt.Sprintf("campaign:device:%d:last_campaign", c.DeviceID)
+		s.redis.Set(context.Background(), cooldownKey, time.Now(), 1*time.Hour)
 	}
 
 	// Start the process chain

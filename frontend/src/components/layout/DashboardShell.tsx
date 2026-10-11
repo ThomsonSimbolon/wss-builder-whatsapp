@@ -38,7 +38,7 @@ const navItems: NavItem[] = [
   { label: 'Quick Replies', href: '/quick-replies', icon: MessageCircle, allowedRoles: ['admin', 'cs'] },
   { label: 'Tickets', href: '/tickets', icon: Ticket, allowedRoles: ['admin', 'cs', 'hrd'] },
   { label: 'Contacts', href: '/contacts', icon: Users, allowedRoles: ['admin', 'cs', 'marketing', 'hrd'] },
-  { label: 'Templates', href: '/templates', icon: FileText, allowedRoles: ['marketing'] },
+  { label: 'Templates', href: '/templates', icon: FileText, allowedRoles: ['admin', 'cs', 'marketing'] },
   { label: 'Campaigns', href: '/campaigns', icon: Send, allowedRoles: ['admin', 'marketing'] },
   { label: 'Teams', href: '/teams', icon: Briefcase, allowedRoles: ['admin', 'cs', 'marketing', 'hrd'] },
   { label: 'Team Activity', href: '/team-activity', icon: UsersRound, allowedRoles: ['admin', 'hrd'] },

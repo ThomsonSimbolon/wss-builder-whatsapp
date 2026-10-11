@@ -2,13 +2,17 @@ package device
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"sync"
 	"time"
 
 	"database/sql"
 	"github.com/hibiken/asynq"
 	"modernc.org/sqlite"
+	"github.com/wss-builder/backend/internal/worker/tasks"
 	"github.com/wss-builder/backend/pkg/logger"
 	"go.mau.fi/whatsmeow"
 	"go.mau.fi/whatsmeow/proto/waE2E"
@@ -66,7 +70,14 @@ func InitManager(dsn string, repo *Repository, asynqCli *asynq.Client, db *gorm.
 		//   _journal_mode=WAL        — Write-Ahead Logging allows concurrent reads
 		//                              while a write is in progress, reducing contention.
 		waLogger := waLog.Stdout("whatsmeow", "WARN", true)
-		const waDSN = "file:whatsmeow.db?_pragma=foreign_keys(1)&_busy_timeout=5000&_journal_mode=WAL"
+		dbPath := os.Getenv("WHATSMEOW_DB_PATH")
+		if dbPath == "" {
+			dbPath = "whatsmeow.db"
+		}
+		if dir := filepath.Dir(dbPath); dir != "." && dir != "" {
+			_ = os.MkdirAll(dir, 0755)
+		}
+		waDSN := fmt.Sprintf("file:%s?_pragma=foreign_keys(1)&_busy_timeout=5000&_journal_mode=WAL", dbPath)
 		container, err := sqlstore.New(context.Background(), "sqlite3", waDSN, waLogger)
 		if err != nil {
 			initErr = fmt.Errorf("device.manager: init sqlstore: %w", err)
@@ -382,6 +393,18 @@ func (m *Manager) registerEventHandlers(deviceID uint, client *whatsmeow.Client)
 			_ = m.repo.UpdateStatus(deviceID, StatusConnected)
 		case *events.Disconnected:
 			logger.Warn("device.manager: event: disconnected", zap.Uint("device_id", deviceID))
+			m.mu.RLock()
+			currentClient, exists := m.clients[deviceID]
+			m.mu.RUnlock()
+			if !exists || currentClient != client {
+				// Client already replaced or disconnected cleanly, ignore stale event
+				return
+			}
+			dev, err := m.repo.FindByID(deviceID)
+			if err == nil && dev.Status == StatusLoggedOut {
+				// Device was intentionally logged out, do not reconnect
+				return
+			}
 			_ = m.repo.UpdateStatus(deviceID, StatusDisconnected)
 			m.enqueueReconnect(deviceID)
 		case *events.LoggedOut:
@@ -397,6 +420,49 @@ func (m *Manager) registerEventHandlers(deviceID uint, client *whatsmeow.Client)
 	})
 }
 
+// extractMessageContent extracts human-readable text and message type from waE2E.Message.
+func extractMessageContent(raw *waE2E.Message) (msgType string, body string) {
+	if raw == nil {
+		return "text", ""
+	}
+
+	if raw.Conversation != nil && *raw.Conversation != "" {
+		return "text", *raw.Conversation
+	}
+	if ext := raw.GetExtendedTextMessage(); ext != nil && ext.GetText() != "" {
+		return "text", ext.GetText()
+	}
+	if img := raw.GetImageMessage(); img != nil {
+		caption := img.GetCaption()
+		if caption == "" {
+			caption = "[Gambar]"
+		}
+		return "image", caption
+	}
+	if doc := raw.GetDocumentMessage(); doc != nil {
+		caption := doc.GetCaption()
+		if caption == "" {
+			caption = doc.GetFileName()
+			if caption == "" {
+				caption = "[Dokumen]"
+			}
+		}
+		return "document", caption
+	}
+	if aud := raw.GetAudioMessage(); aud != nil {
+		return "audio", "[Pesan Suara]"
+	}
+	if vid := raw.GetVideoMessage(); vid != nil {
+		caption := vid.GetCaption()
+		if caption == "" {
+			caption = "[Video]"
+		}
+		return "video", caption
+	}
+
+	return "text", ""
+}
+
 // onMessage enqueues an Asynq task to process an inbound WhatsApp message.
 func (m *Manager) onMessage(deviceID uint, msg *events.Message) {
 	if msg.Info.IsFromMe {
@@ -406,15 +472,26 @@ func (m *Manager) onMessage(deviceID uint, msg *events.Message) {
 		return
 	}
 
-	payload := fmt.Sprintf(`{"device_id":%d,"wa_msg_id":"%s","sender":"%s","chat":"%s","timestamp":%d}`,
-		deviceID,
-		msg.Info.ID,
-		msg.Info.Sender.String(),
-		msg.Info.Chat.String(),
-		msg.Info.Timestamp.Unix(),
-	)
+	msgType, body := extractMessageContent(msg.Message)
 
-	task := asynq.NewTask("message:inbound", []byte(payload))
+	payload := tasks.InboundPayload{
+		DeviceID:  deviceID,
+		WaMsgID:   msg.Info.ID,
+		Sender:    msg.Info.Sender.String(),
+		Chat:      msg.Info.Chat.String(),
+		Timestamp: msg.Info.Timestamp.Unix(),
+		Body:      body,
+		Type:      msgType,
+	}
+
+	payloadBytes, err := json.Marshal(payload)
+	if err != nil {
+		logger.Error("device.manager: marshal inbound message payload failed",
+			zap.Uint("device_id", deviceID), zap.Error(err))
+		return
+	}
+
+	task := asynq.NewTask(tasks.TypeMessageInbound, payloadBytes)
 	if _, err := m.asynqCli.Enqueue(task, asynq.MaxRetry(3), asynq.Timeout(30*time.Second)); err != nil {
 		logger.Error("device.manager: enqueue inbound message failed",
 			zap.Uint("device_id", deviceID), zap.Error(err))
@@ -424,7 +501,7 @@ func (m *Manager) onMessage(deviceID uint, msg *events.Message) {
 // enqueueReconnect enqueues an Asynq task to reconnect a disconnected device.
 func (m *Manager) enqueueReconnect(deviceID uint) {
 	payload := fmt.Sprintf(`{"device_id":%d}`, deviceID)
-	task := asynq.NewTask("device:reconnect", []byte(payload),
+	task := asynq.NewTask(tasks.TypeDeviceReconnect, []byte(payload),
 		asynq.ProcessIn(5*time.Second), // wait 5s before reconnect attempt
 		asynq.MaxRetry(5),
 	)
@@ -437,7 +514,7 @@ func (m *Manager) enqueueReconnect(deviceID uint) {
 // enqueueDeviceLogoutNotification enqueues a notification job for admin users.
 func (m *Manager) enqueueDeviceLogoutNotification(deviceID uint) {
 	payload := fmt.Sprintf(`{"device_id":%d,"type":"device_logout"}`, deviceID)
-	task := asynq.NewTask("notification:create", []byte(payload))
+	task := asynq.NewTask(tasks.TypeNotificationCreate, []byte(payload))
 	if _, err := m.asynqCli.Enqueue(task); err != nil {
 		logger.Error("device.manager: enqueue logout notification failed",
 			zap.Uint("device_id", deviceID), zap.Error(err))
@@ -447,7 +524,7 @@ func (m *Manager) enqueueDeviceLogoutNotification(deviceID uint) {
 // enqueuNotifyQRExpired enqueues a notification for expired QR code.
 func (m *Manager) enqueuNotifyQRExpired(deviceID uint) {
 	payload := fmt.Sprintf(`{"device_id":%d,"type":"qr_expired"}`, deviceID)
-	task := asynq.NewTask("notification:create", []byte(payload))
+	task := asynq.NewTask(tasks.TypeNotificationCreate, []byte(payload))
 	if _, err := m.asynqCli.Enqueue(task); err != nil {
 		logger.Error("device.manager: enqueue qr expired notification failed",
 			zap.Uint("device_id", deviceID), zap.Error(err))

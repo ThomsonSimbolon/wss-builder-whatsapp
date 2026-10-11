@@ -19,6 +19,7 @@ import (
 	"github.com/wss-builder/backend/internal/ticket"
 	"github.com/wss-builder/backend/internal/user"
 	"github.com/wss-builder/backend/pkg/middleware"
+	"github.com/wss-builder/backend/pkg/sse"
 	"gorm.io/gorm"
 )
 
@@ -72,6 +73,15 @@ func registerGroup(group *gin.RouterGroup, h *Handlers, authMW, adminOnly, admin
 
 	// Cross-domain route
 	group.GET("/customers/:id/history", authMW, middleware.RequireRole(middleware.RoleAdmin, middleware.RoleCS, middleware.RoleHRD, middleware.RoleMarketing), h.Inbox.GetCustomerHistory)
+
+	// Real-time Server-Sent Events stream for live dashboard & inbox updates
+	group.GET("/events/stream", authMW, func(c *gin.Context) {
+		if broker := sse.GetBroker(); broker != nil {
+			broker.StreamHandler(c)
+		} else {
+			c.Status(503)
+		}
+	})
 
 	h.Notification.RegisterRoutes(group, authMW)
 

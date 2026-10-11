@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/gin-contrib/gzip"
 	"github.com/gin-gonic/gin"
 	"github.com/wss-builder/backend/internal/ai"
 	"github.com/wss-builder/backend/internal/analytics"
@@ -33,6 +34,7 @@ import (
 	"github.com/wss-builder/backend/pkg/database"
 	"github.com/wss-builder/backend/pkg/logger"
 	"github.com/wss-builder/backend/pkg/middleware"
+	"github.com/wss-builder/backend/pkg/sse"
 	"github.com/wss-builder/backend/pkg/validator"
 	"github.com/wss-builder/backend/router"
 	"go.uber.org/zap"
@@ -99,6 +101,9 @@ func main() {
 		logger.Fatal("redis connection failed", zap.Error(err))
 	}
 
+	// ── 4.1 Init SSE Broker (Real-time live push events) ────────────────
+	sse.InitBroker(redisClient)
+
 	// ── 5. Init Asynq client ──────────────────────────────────────────────
 	asynqClient := worker.NewAsynqClient(&cfg.Redis)
 	defer asynqClient.Close()
@@ -124,6 +129,8 @@ func main() {
 	}
 	// Restore existing device sessions from DB (reconnect on startup)
 	go devManager.RestoreAll()
+	// Sync warmup levels for all devices based on connection age
+	_ = devRepo.UpdateWarmupLevels()
 
 	// ── 8. Init domain services ──────────────────────────────────────────
 	authSvc   := auth.NewService(authRepo, &cfg.JWT)
@@ -135,6 +142,7 @@ func main() {
 	contSvc   := contact.NewService(contRepo)
 	custSvc   := customer.NewService(custRepo)
 	inboxSvc  := inbox.NewService(inboxRepo, contSvc, asynqClient)
+	contSvc.SetOutboundSender(inboxSvc)
 	notifSvc  := notification.NewService(notifRepo)
 	campSvc := campaign.NewServiceWithOptions(campRepo, asynqClient, devManager, redisClient, devRepo, devRepo)
 	settingsSvc := settings.NewService(settingsRepo)
@@ -214,6 +222,10 @@ func main() {
 	engine.Use(middleware.Recovery())
 	engine.Use(middleware.RequestLogger())
 	engine.Use(middleware.CORS())
+	engine.Use(gzip.Gzip(gzip.DefaultCompression, gzip.WithExcludedPaths([]string{
+		"/api/v1/events/stream",
+		"/api/v1/api/events/stream",
+	})))
 
 	// Health check
 	engine.GET("/health", func(c *gin.Context) {

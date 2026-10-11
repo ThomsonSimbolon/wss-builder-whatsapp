@@ -205,6 +205,7 @@ func (s *Service) Restart(deviceID uint) error {
 	}
 
 	if err := s.manager.Restart(deviceID); err != nil {
+		_ = s.repo.UpdateStatus(deviceID, StatusDisconnected)
 		return fmt.Errorf("device.service: restart: %w", err)
 	}
 	return nil

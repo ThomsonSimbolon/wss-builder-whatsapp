@@ -115,3 +115,31 @@ func (di *DeviceInfo) GetWarmupDailyLimit() int {
 		return di.DailyLimit // Use configured limit
 	}
 }
+
+// CalculateWarmupLevel returns dynamic warmup level (1: new, 2: learning, 3: mature) based on days connected.
+func (d *Device) CalculateWarmupLevel() int {
+	if d.ConnectedAt.IsZero() {
+		return 1
+	}
+	days := time.Since(d.ConnectedAt).Hours() / 24
+	if days >= 30 {
+		return 3
+	} else if days >= 7 {
+		return 2
+	}
+	return 1
+}
+
+// CalculateWarmupLevel returns dynamic warmup level for DeviceInfo.
+func (di *DeviceInfo) CalculateWarmupLevel() int {
+	if di.ConnectedAt.IsZero() {
+		return 1
+	}
+	days := time.Since(di.ConnectedAt).Hours() / 24
+	if days >= 30 {
+		return 3
+	} else if days >= 7 {
+		return 2
+	}
+	return 1
+}

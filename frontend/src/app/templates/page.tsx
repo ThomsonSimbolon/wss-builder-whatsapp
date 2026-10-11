@@ -1,6 +1,6 @@
 'use client';
 
-import { FileText, Plus, ShieldAlert, Trash2, Eye, Clipboard, X } from 'lucide-react';
+import { FileText, Loader2, Plus, ShieldAlert, Trash2, Eye, Clipboard, X } from 'lucide-react';
 import { FormEvent, useMemo, useState } from 'react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { DashboardShell } from '@/components/layout/DashboardShell';
@@ -45,6 +45,7 @@ export default function TemplatesPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [copySuccess, setCopySuccess] = useState(false);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
 
   const templates = templatesData?.data ?? [];
 
@@ -114,12 +115,15 @@ export default function TemplatesPage() {
 
     if (!window.confirm(confirmMsg)) return;
 
+    setDeletingId(id);
     try {
       await deleteTemplate(id).unwrap();
       if (selectedTemplateId === id) setSelectedTemplateId(null);
       setNotice(lang === 'id' ? 'Template berhasil dihapus.' : 'Template deleted successfully.');
     } catch (err) {
       setError(getErrorMessage(err, lang === 'id' ? 'Gagal menghapus template.' : 'Failed to delete template.'));
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -131,7 +135,7 @@ export default function TemplatesPage() {
 
   return (
     <DashboardShell>
-      <RoleGate allowedRoles={['marketing']}>
+      <RoleGate allowedRoles={['admin', 'cs', 'marketing']}>
         <div className="flex flex-col gap-6">
           <PageHeader
             eyebrow={lang === 'id' ? 'Pustaka' : 'Library'}
@@ -215,11 +219,12 @@ export default function TemplatesPage() {
                               </button>
                               <button
                                 type="button"
+                                disabled={deletingId === tpl.id}
                                 onClick={() => handleDeleteTemplate(tpl.id)}
-                                className="rounded p-1 text-ink/40 hover:bg-red-50 hover:text-red-600"
+                                className="rounded p-1 text-ink/40 hover:bg-red-50 hover:text-red-600 disabled:opacity-50 transition-colors"
                                 title={lang === 'id' ? 'Hapus Template' : 'Delete Template'}
                               >
-                                <Trash2 size={15} />
+                                {deletingId === tpl.id ? <Loader2 size={15} className="animate-spin text-red-600" /> : <Trash2 size={15} />}
                               </button>
                             </div>
                           ) : null}
@@ -341,9 +346,16 @@ export default function TemplatesPage() {
                     <button
                       type="submit"
                       disabled={creating}
-                      className="rounded-md bg-accent px-4 py-2 text-xs font-semibold text-white hover:bg-accent/90"
+                      className="flex items-center justify-center gap-1.5 rounded-md bg-accent px-4 py-2 text-xs font-semibold text-white hover:bg-accent/90 disabled:opacity-60 transition-colors"
                     >
-                      {creating ? trans('loading') : trans('btnSave')}
+                      {creating ? (
+                        <>
+                          <Loader2 size={14} className="animate-spin" />
+                          <span>{trans('loading')}</span>
+                        </>
+                      ) : (
+                        <span>{trans('btnSave')}</span>
+                      )}
                     </button>
                   </div>
                 </form>
@@ -417,9 +429,16 @@ export default function TemplatesPage() {
                     <button
                       type="submit"
                       disabled={updating}
-                      className="rounded-md bg-accent px-4 py-2 text-xs font-semibold text-white hover:bg-accent/90"
+                      className="flex items-center justify-center gap-1.5 rounded-md bg-accent px-4 py-2 text-xs font-semibold text-white hover:bg-accent/90 disabled:opacity-60 transition-colors"
                     >
-                      {updating ? trans('loading') : trans('btnSave')}
+                      {updating ? (
+                        <>
+                          <Loader2 size={14} className="animate-spin" />
+                          <span>{trans('loading')}</span>
+                        </>
+                      ) : (
+                        <span>{trans('btnSave')}</span>
+                      )}
                     </button>
                   </div>
                 </form>

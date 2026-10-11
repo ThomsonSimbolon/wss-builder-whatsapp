@@ -1,6 +1,6 @@
 'use client';
 
-import { Briefcase, Eye, LogOut, Plus, ShieldAlert, Trash2, UserPlus, Users, X, StickyNote, MessageSquare, Clock } from 'lucide-react';
+import { Briefcase, Eye, LogOut, Plus, ShieldAlert, Trash2, UserPlus, Users, X, StickyNote, MessageSquare, Clock, Loader2 } from 'lucide-react';
 import { FormEvent, useMemo, useState } from 'react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { DashboardShell } from '@/components/layout/DashboardShell';
@@ -67,6 +67,9 @@ export default function TeamsPage() {
   const [teamToEdit, setTeamToEdit] = useState<Team | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [deletingTeamId, setDeletingTeamId] = useState<number | null>(null);
+  const [removingMemberId, setRemovingMemberId] = useState<number | null>(null);
+  const [deletingNoteId, setDeletingNoteId] = useState<number | null>(null);
 
   // HRD Note form state
   const [hrdNoteContent, setHrdNoteContent] = useState('');
@@ -148,12 +151,15 @@ export default function TeamsPage() {
 
     if (!window.confirm(confirmMsg)) return;
 
+    setDeletingTeamId(id);
     try {
       await deleteTeam(id).unwrap();
       if (selectedTeamId === id) setSelectedTeamId(null);
       setNotice(lang === 'id' ? 'Tim berhasil dihapus.' : 'Team deleted successfully.');
     } catch (err) {
       setError(getErrorMessage(err, lang === 'id' ? 'Gagal menghapus tim.' : 'Failed to delete team.'));
+    } finally {
+      setDeletingTeamId(null);
     }
   }
 
@@ -191,11 +197,14 @@ export default function TeamsPage() {
       : 'Are you sure you want to remove this member from the team?';
     if (!window.confirm(confirmMsg)) return;
 
+    setRemovingMemberId(userId);
     try {
       await removeMember({ teamId: selectedTeamId, userId }).unwrap();
       setNotice(lang === 'id' ? 'Anggota berhasil dikeluarkan dari tim.' : 'Member removed from team successfully.');
     } catch (err) {
       setError(getErrorMessage(err, lang === 'id' ? 'Gagal mengeluarkan anggota.' : 'Failed to remove member.'));
+    } finally {
+      setRemovingMemberId(null);
     }
   }
 
@@ -240,12 +249,15 @@ export default function TeamsPage() {
 
     setError(null);
     setNotice(null);
+    setDeletingNoteId(noteId);
 
     try {
       await deleteHRDNote(noteId).unwrap();
       setNotice(lang === 'id' ? 'Catatan berhasil dihapus.' : 'Note deleted successfully.');
     } catch (err) {
       setError(getErrorMessage(err, lang === 'id' ? 'Gagal menghapus catatan.' : 'Failed to delete note.'));
+    } finally {
+      setDeletingNoteId(null);
     }
   }
 
@@ -361,10 +373,12 @@ export default function TeamsPage() {
                             </span>
                             <button
                               type="button"
+                              disabled={deletingNoteId === note.id}
                               onClick={() => handleDeleteHRDNote(note.id)}
-                              className="text-[9px] sm:text-[10px] text-red-500 hover:text-red-700 hover:underline"
+                              className="text-[9px] sm:text-[10px] text-red-500 hover:text-red-700 hover:underline disabled:opacity-50 inline-flex items-center gap-1 transition-colors"
                             >
-                              {lang === 'id' ? 'Hapus' : 'Delete'}
+                              {deletingNoteId === note.id && <Loader2 size={10} className="animate-spin" />}
+                              <span>{lang === 'id' ? 'Hapus' : 'Delete'}</span>
                             </button>
                           </div>
                         </div>
@@ -441,11 +455,12 @@ export default function TeamsPage() {
                               </button>
                               <button
                                 type="button"
+                                disabled={deletingTeamId === team.id}
                                 onClick={() => handleDeleteTeam(team.id)}
-                                className="rounded p-1 text-ink/40 hover:bg-red-50 hover:text-red-600"
+                                className="rounded p-1 text-ink/40 hover:bg-red-50 hover:text-red-600 disabled:opacity-50 transition-colors"
                                 title={lang === 'id' ? 'Hapus Tim' : 'Delete Team'}
                               >
-                                <Trash2 size={15} />
+                                {deletingTeamId === team.id ? <Loader2 size={15} className="animate-spin text-red-600" /> : <Trash2 size={15} />}
                               </button>
                             </div>
                           ) : null}
@@ -511,11 +526,12 @@ export default function TeamsPage() {
                         {isWriteAllowed ? (
                           <button
                             type="button"
+                            disabled={removingMemberId === member.id}
                             onClick={() => handleRemoveMember(member.id)}
-                            className="flex h-6 w-6 sm:h-7 sm:w-7 items-center justify-center rounded-md border border-red-100 text-red-500 hover:bg-red-50 shrink-0 ml-1"
+                            className="flex h-6 w-6 sm:h-7 sm:w-7 items-center justify-center rounded-md border border-red-100 text-red-500 hover:bg-red-50 disabled:opacity-50 shrink-0 ml-1 transition-colors"
                             title={lang === 'id' ? 'Hapus dari Tim' : 'Remove from Team'}
                           >
-                            <Trash2 size={12} />
+                            {removingMemberId === member.id ? <Loader2 size={12} className="animate-spin text-red-500" /> : <Trash2 size={12} />}
                           </button>
                         ) : (
                           <span className="text-[9px] sm:text-[10px] text-ink/40 font-semibold uppercase shrink-0 ml-1">{member.role}</span>
@@ -585,9 +601,16 @@ export default function TeamsPage() {
                     <button
                       type="submit"
                       disabled={creating}
-                      className="flex-1 sm:flex-none rounded-md bg-accent px-4 py-2.5 sm:py-2 text-xs sm:text-sm font-semibold text-white hover:bg-accent/90"
+                      className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 rounded-md bg-accent px-4 py-2.5 sm:py-2 text-xs sm:text-sm font-semibold text-white hover:bg-accent/90 disabled:opacity-60 transition-colors"
                     >
-                      {creating ? trans('loading') : trans('btnSave')}
+                      {creating ? (
+                        <>
+                          <Loader2 size={14} className="animate-spin" />
+                          <span>{trans('loading')}</span>
+                        </>
+                      ) : (
+                        <span>{trans('btnSave')}</span>
+                      )}
                     </button>
                   </div>
                 </form>
@@ -647,9 +670,16 @@ export default function TeamsPage() {
                     <button
                       type="submit"
                       disabled={updating}
-                      className="flex-1 sm:flex-none rounded-md bg-accent px-4 py-2.5 sm:py-2 text-xs sm:text-sm font-semibold text-white hover:bg-accent/90"
+                      className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 rounded-md bg-accent px-4 py-2.5 sm:py-2 text-xs sm:text-sm font-semibold text-white hover:bg-accent/90 disabled:opacity-60 transition-colors"
                     >
-                      {updating ? trans('loading') : trans('btnSave')}
+                      {updating ? (
+                        <>
+                          <Loader2 size={14} className="animate-spin" />
+                          <span>{trans('loading')}</span>
+                        </>
+                      ) : (
+                        <span>{trans('btnSave')}</span>
+                      )}
                     </button>
                   </div>
                 </form>
@@ -718,9 +748,16 @@ export default function TeamsPage() {
                       <button
                         type="submit"
                         disabled={addingMember}
-                        className="flex-1 sm:flex-none rounded-md bg-accent px-4 py-2.5 sm:py-2 text-xs sm:text-sm font-semibold text-white hover:bg-accent/90"
+                        className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 rounded-md bg-accent px-4 py-2.5 sm:py-2 text-xs sm:text-sm font-semibold text-white hover:bg-accent/90 disabled:opacity-60 transition-colors"
                       >
-                        {addingMember ? trans('loading') : trans('btnAdd')}
+                        {addingMember ? (
+                          <>
+                            <Loader2 size={14} className="animate-spin" />
+                            <span>{trans('loading')}</span>
+                          </>
+                        ) : (
+                          <span>{trans('btnAdd')}</span>
+                        )}
                       </button>
                     )}
                   </div>
@@ -866,9 +903,16 @@ export default function TeamsPage() {
                     <button
                       type="submit"
                       disabled={creatingHRDNote || !hrdNoteContent.trim() || !hrdNoteTargetId}
-                      className="flex-1 sm:flex-none rounded-md bg-accent px-4 py-2.5 sm:py-2 text-xs sm:text-sm font-semibold text-white hover:bg-accent/90 disabled:opacity-50 transition-colors"
+                      className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 rounded-md bg-accent px-4 py-2.5 sm:py-2 text-xs sm:text-sm font-semibold text-white hover:bg-accent/90 disabled:opacity-50 transition-colors"
                     >
-                      {creatingHRDNote ? trans('loading') : (lang === 'id' ? 'Simpan Catatan' : 'Save Note')}
+                      {creatingHRDNote ? (
+                        <>
+                          <Loader2 size={14} className="animate-spin" />
+                          <span>{trans('loading')}</span>
+                        </>
+                      ) : (
+                        <span>{lang === 'id' ? 'Simpan Catatan' : 'Save Note'}</span>
+                      )}
                     </button>
                   </div>
                 </form>

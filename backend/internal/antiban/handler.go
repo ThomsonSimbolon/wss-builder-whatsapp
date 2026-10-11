@@ -132,7 +132,7 @@ func (h *Handler) getDeviceStatus(ctx context.Context, d *device.Device) DeviceA
 	info, err := h.deviceRepo.FindByIDInfo(d.ID)
 	if err == nil && info != nil {
 		status.DailyLimit = info.GetWarmupDailyLimit()
-		status.WarmupLevel = info.WarmupLevel
+		status.WarmupLevel = info.CalculateWarmupLevel()
 		if !info.ConnectedAt.IsZero() {
 			daysConnected := int(time.Since(info.ConnectedAt).Hours() / 24)
 			if daysConnected < 0 {

@@ -5,7 +5,7 @@ import {
   Settings, Globe, Moon, Sun, Key, Webhook,
   FileText, Copy, Trash2, Check, RefreshCw,
   AlertTriangle, Users, Database, ShieldAlert,
-  ArrowRight, Shield
+  ArrowRight, Shield, Loader2
 } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { DashboardShell } from '@/components/layout/DashboardShell';
@@ -23,6 +23,7 @@ import {
 } from '@/store/api/settingsApi';
 import { useGetUsersQuery } from '@/store/api/userApi';
 import Link from 'next/link';
+import { getFriendlyErrorMessage } from '@/utils/friendlyError';
 
 // Multilingual Dictionary
 const dict = {
@@ -418,7 +419,7 @@ function ApiWebhookTab({ t }: { t: typeof dict['id'] }) {
       alert('Konfigurasi webhook berhasil disimpan.');
       refetchWebhook();
     } catch (err: any) {
-      alert(err?.data?.error?.message || 'Gagal menyimpan konfigurasi webhook.');
+      alert(getFriendlyErrorMessage(err, 'Gagal menyimpan konfigurasi webhook.'));
     }
   };
 
@@ -430,9 +431,9 @@ function ApiWebhookTab({ t }: { t: typeof dict['id'] }) {
     }
     try {
       await testWebhook({ url: webhookUrl, secret: webhookSecret }).unwrap();
-      alert('Uji koneksi webhook sukses (HTTP 2xx response diterima).');
+      alert('Tes koneksi berhasil! Server webhook Anda aktif dan merespons dengan benar.');
     } catch (err: any) {
-      alert(err?.data?.error?.message || 'Uji koneksi webhook gagal. Periksa URL Anda.');
+      alert(getFriendlyErrorMessage(err, 'Uji koneksi webhook gagal. Pastikan alamat URL dapat dihubungi.'));
     }
   };
 
@@ -440,6 +441,7 @@ function ApiWebhookTab({ t }: { t: typeof dict['id'] }) {
   const { data: keysRes, refetch: refetchKeys } = useGetAPIKeysQuery();
   const [createKey, { isLoading: isCreatingKey }] = useCreateAPIKeyMutation();
   const [deleteKey] = useDeleteAPIKeyMutation();
+  const [revokingKeyId, setRevokingKeyId] = useState<number | null>(null);
 
   const [newKeyName, setNewKeyName] = useState('');
   const [generatedKey, setGeneratedKey] = useState<string | null>(null);
@@ -462,11 +464,14 @@ function ApiWebhookTab({ t }: { t: typeof dict['id'] }) {
 
   const handleRevokeKey = async (id: number) => {
     if (confirm('Apakah Anda yakin ingin membatalkan/mencabut API Key ini secara permanen?')) {
+      setRevokingKeyId(id);
       try {
         await deleteKey(id).unwrap();
         refetchKeys();
       } catch (err) {
         alert('Gagal mencabut API Key.');
+      } finally {
+        setRevokingKeyId(null);
       }
     }
   };
@@ -552,18 +557,19 @@ function ApiWebhookTab({ t }: { t: typeof dict['id'] }) {
             <button
               type="submit"
               disabled={isUpdatingWebhook}
-              className="w-full sm:flex-1 rounded-md bg-accent text-center py-2.5 sm:py-2 text-sm font-bold text-white hover:bg-accent/90 shadow disabled:opacity-50 touch-manipulation"
+              className="w-full sm:flex-1 rounded-md bg-accent text-center py-2.5 sm:py-2 text-sm font-bold text-white hover:bg-accent/90 shadow disabled:opacity-50 touch-manipulation flex items-center justify-center gap-1.5 transition-colors"
             >
-              {isUpdatingWebhook ? 'Menyimpan...' : t.saveSettings}
+              {isUpdatingWebhook && <Loader2 size={15} className="animate-spin" />}
+              <span>{isUpdatingWebhook ? 'Menyimpan...' : t.saveSettings}</span>
             </button>
             <button
               type="button"
               onClick={handleTestWebhook}
               disabled={isTestingWebhook}
-              className="w-full sm:flex-1 rounded-md border border-line text-center py-2.5 sm:py-2 text-sm font-semibold text-ink/75 hover:bg-surface flex items-center justify-center gap-1.5 disabled:opacity-50 touch-manipulation"
+              className="w-full sm:flex-1 rounded-md border border-line text-center py-2.5 sm:py-2 text-sm font-semibold text-ink/75 hover:bg-surface flex items-center justify-center gap-1.5 disabled:opacity-50 touch-manipulation transition-colors"
             >
               <RefreshCw size={14} className={isTestingWebhook ? 'animate-spin' : ''} />
-              {t.testWebhook}
+              <span>{t.testWebhook}</span>
             </button>
           </div>
         </form>
@@ -591,9 +597,10 @@ function ApiWebhookTab({ t }: { t: typeof dict['id'] }) {
             <button
               type="submit"
               disabled={isCreatingKey}
-              className="w-full sm:w-auto h-10 rounded-md bg-accent px-4 text-xs sm:text-sm font-bold text-white hover:bg-accent/90 shadow disabled:opacity-50 flex items-center justify-center shrink-0 transition-all duration-200"
+              className="w-full sm:w-auto h-10 rounded-md bg-accent px-4 text-xs sm:text-sm font-bold text-white hover:bg-accent/90 shadow disabled:opacity-50 flex items-center justify-center gap-1.5 shrink-0 transition-all duration-200"
             >
-              {t.generateKey}
+              {isCreatingKey && <Loader2 size={15} className="animate-spin" />}
+              <span>{t.generateKey}</span>
             </button>
           </div>
         </form>
@@ -659,11 +666,17 @@ function ApiWebhookTab({ t }: { t: typeof dict['id'] }) {
                       </td>
                       <td className="px-4 py-3 text-right">
                         <button
+                          type="button"
+                          disabled={revokingKeyId === k.ID}
                           onClick={() => handleRevokeKey(k.ID)}
                           title={t.revoke}
-                          className="text-red-600 hover:text-red-700 p-1 rounded hover:bg-red-50 inline-flex items-center justify-center border border-red-100"
+                          className="text-red-600 hover:text-red-700 p-1 rounded hover:bg-red-50 inline-flex items-center justify-center border border-red-100 disabled:opacity-50 transition-colors"
                         >
-                          <Trash2 size={13} />
+                          {revokingKeyId === k.ID ? (
+                            <Loader2 size={13} className="animate-spin text-red-600" />
+                          ) : (
+                            <Trash2 size={13} />
+                          )}
                         </button>
                       </td>
                     </tr>

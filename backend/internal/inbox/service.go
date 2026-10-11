@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/hibiken/asynq"
 	"github.com/wss-builder/backend/internal/contact"
 	"github.com/wss-builder/backend/internal/worker/tasks"
 	"github.com/wss-builder/backend/pkg/logger"
+	"github.com/wss-builder/backend/pkg/sse"
 	"go.mau.fi/whatsmeow/types"
 	"go.uber.org/zap"
 	"gorm.io/gorm"
@@ -172,8 +174,16 @@ func (s *Service) SendReply(input SendMessageInput) (*Message, error) {
 	// WaID on conversation is the chat JID (e.g. "628xxx@s.whatsapp.net")
 	recipientJID := conv.WaID
 	if recipientJID == "" {
-		// Fallback: will be resolved from contact record
-		recipientJID = fmt.Sprintf("@s.whatsapp.net")
+		phone := strings.TrimPrefix(conv.PhoneNumber, "+")
+		if phone == "" && conv.ContactID != 0 {
+			if ctct, err := s.contactSvc.GetByID(conv.ContactID); err == nil && ctct != nil {
+				phone = strings.TrimPrefix(ctct.Phone, "+")
+			}
+		}
+		if phone == "" {
+			return nil, fmt.Errorf("inbox.service: recipient phone number cannot be determined for conversation %d", conv.ID)
+		}
+		recipientJID = phone + "@s.whatsapp.net"
 	}
 
 	// Enqueue outbound message task via Asynq — skip for internal notes
@@ -231,15 +241,26 @@ func (s *Service) ProcessInboundMessage(ctx context.Context, payload tasks.Inbou
 			return fmt.Errorf("inbox.service: find conv by wa_id: %w", err)
 		}
 
+		var custID *uint
+		if id, err := s.repo.FindCustomerIDByContactID(ctct.ID); err == nil {
+			custID = id
+		}
+
 		// Create new conversation
 		conv = &Conversation{
-			DeviceID:  payload.DeviceID,
-			ContactID: ctct.ID,
-			Status:    ConvStatusUnassigned,
-			WaID:      payload.Chat,
+			DeviceID:   payload.DeviceID,
+			ContactID:  ctct.ID,
+			CustomerID: custID,
+			Status:     ConvStatusUnassigned,
+			WaID:       payload.Chat,
 		}
 		if err := s.repo.CreateConversation(conv); err != nil {
 			return fmt.Errorf("inbox.service: create conversation: %w", err)
+		}
+	} else if conv.CustomerID == nil {
+		if id, err := s.repo.FindCustomerIDByContactID(ctct.ID); err == nil && id != nil {
+			conv.CustomerID = id
+			_ = s.repo.UpdateConversation(conv)
 		}
 	}
 
@@ -250,10 +271,15 @@ func (s *Service) ProcessInboundMessage(ctx context.Context, payload tasks.Inbou
 
 	// Create message record
 	msgTime := time.Unix(payload.Timestamp, 0)
+	msgType := payload.Type
+	if msgType == "" {
+		msgType = MsgTypeText
+	}
 	msg := &Message{
 		ConversationID: conv.ID,
 		Direction:      MsgDirectionInbound,
-		Type:           MsgTypeText, // Type resolution from raw event deferred to Phase 2
+		Type:           msgType,
+		Body:           payload.Body,
 		WaMsgID:        payload.WaMsgID,
 		Status:         MsgStatusDelivered,
 	}
@@ -262,6 +288,74 @@ func (s *Service) ProcessInboundMessage(ctx context.Context, payload tasks.Inbou
 	}
 
 	_ = s.repo.UpdateLastMessageAt(conv.ID, msgTime, true)
+
+	// Broadcast live SSE event to all connected dashboard and inbox clients
+	sse.PublishGlobal("message:inbound", map[string]interface{}{
+		"conversation_id": conv.ID,
+		"device_id":       payload.DeviceID,
+		"wa_msg_id":       payload.WaMsgID,
+		"sender":          payload.Sender,
+	})
+
+	return nil
+}
+
+// SendManualMessage sends an outbound message to a contact, creating a conversation if needed,
+// recording the message with the sender's user ID, and enqueuing it via Asynq.
+func (s *Service) SendManualMessage(ctx context.Context, senderID uint, deviceID uint, contactID uint, waID string, text string) error {
+	// 1. Find or create conversation for device + contact
+	conv, err := s.repo.FindConversationByWaID(waID)
+	if err != nil {
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			return fmt.Errorf("inbox.service: find conv by wa_id: %w", err)
+		}
+		var custID *uint
+		if id, err := s.repo.FindCustomerIDByContactID(contactID); err == nil {
+			custID = id
+		}
+		conv = &Conversation{
+			DeviceID:   deviceID,
+			ContactID:  contactID,
+			CustomerID: custID,
+			Status:     ConvStatusUnassigned,
+			WaID:       waID,
+		}
+		if err := s.repo.CreateConversation(conv); err != nil {
+			return fmt.Errorf("inbox.service: create manual conversation: %w", err)
+		}
+	} else if conv.CustomerID == nil {
+		if id, err := s.repo.FindCustomerIDByContactID(contactID); err == nil && id != nil {
+			conv.CustomerID = id
+			_ = s.repo.UpdateConversation(conv)
+		}
+	}
+
+	// 2. Create message in "queued" state
+	msg := &Message{
+		ConversationID: conv.ID,
+		SenderID:       &senderID,
+		Direction:      MsgDirectionOutbound,
+		Type:           MsgTypeText,
+		Body:           text,
+		Status:         MsgStatusQueued,
+	}
+	if err := s.repo.CreateMessage(msg); err != nil {
+		return fmt.Errorf("inbox.service: create manual message: %w", err)
+	}
+
+	// 3. Update conversation last message timestamp
+	_ = s.repo.UpdateLastMessageAt(conv.ID, time.Now(), false)
+
+	// 4. Enqueue outbound message task via Asynq
+	if err := tasks.EnqueueOutboundMessage(s.asynqClient, tasks.OutboundPayload{
+		DeviceID:     deviceID,
+		RecipientJID: waID,
+		MessageID:    msg.ID,
+		Type:         MsgTypeText,
+		Body:         text,
+	}); err != nil {
+		return fmt.Errorf("inbox.service: enqueue manual outbound message: %w", err)
+	}
 
 	return nil
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Users, Edit, X, User, MessageSquare, Ticket, MessageCircle, Send, Clock } from 'lucide-react';
+import { Users, Edit, X, User, MessageSquare, Ticket, MessageCircle, Send, Clock, Loader2 } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { RoleGate } from '@/components/common/RoleGate';
@@ -15,7 +15,7 @@ export default function CustomersPage() {
   const [page, setPage] = useState(1);
   const { data: custsRes, isLoading, refetch } = useGetCustomersQuery({ page, limit: 10 });
   const { data: usersRes } = useGetUsersQuery();
-  const [updateCustomer] = useUpdateCustomerMutation();
+  const [updateCustomer, { isLoading: updatingCustomer }] = useUpdateCustomerMutation();
   const { lang, t: trans } = useTranslation();
 
   const [showEditModal, setShowEditModal] = useState(false);
@@ -241,9 +241,17 @@ export default function CustomersPage() {
                         </button>
                         <button
                           type="submit"
-                          className="rounded-md bg-accent px-4 py-2 text-xs font-semibold text-white hover:bg-accent/90"
+                          disabled={updatingCustomer}
+                          className="flex items-center justify-center gap-1.5 rounded-md bg-accent px-4 py-2 text-xs font-semibold text-white hover:bg-accent/90 disabled:opacity-60 transition-colors"
                         >
-                          {lang === 'id' ? 'Simpan Perubahan' : 'Save Changes'}
+                          {updatingCustomer ? (
+                            <>
+                              <Loader2 size={14} className="animate-spin" />
+                              <span>{trans('loading')}</span>
+                            </>
+                          ) : (
+                            <span>{lang === 'id' ? 'Simpan Perubahan' : 'Save Changes'}</span>
+                          )}
                         </button>
                       </div>
                     </form>

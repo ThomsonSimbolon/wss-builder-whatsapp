@@ -1,0 +1,11 @@
+.git
+.gitignore
+server
+server.exe
+*.exe
+*.log
+whatsmeow*.db*
+dump.rdb
+.env
+inspect_db.py
+start-redis.bat

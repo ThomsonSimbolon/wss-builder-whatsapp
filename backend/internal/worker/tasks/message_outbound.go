@@ -3,10 +3,13 @@ package tasks
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/hibiken/asynq"
 	"github.com/wss-builder/backend/pkg/logger"
+	"github.com/wss-builder/backend/pkg/sse"
 	"go.mau.fi/whatsmeow/types"
 	"go.uber.org/zap"
 )
@@ -63,9 +66,19 @@ func HandleMessageOutbound(deps *OutboundDeps) asynq.HandlerFunc {
 		)
 
 		if err := sendMessageSafely(ctx, p, deps); err != nil {
-			// Update message status to "failed" in DB
-			if deps.StatusUpdater != nil {
-				_ = deps.StatusUpdater.UpdateMessageStatus(ctx, p.MessageID, "failed", err.Error())
+			// Update status to "failed" only when retries are exhausted or non-retryable
+			retried, _ := asynq.GetRetryCount(ctx)
+			maxRetry, _ := asynq.GetMaxRetry(ctx)
+			if retried >= maxRetry || errors.Is(err, asynq.SkipRetry) {
+				if deps.StatusUpdater != nil {
+					friendlyReason := mapFriendlyOutboundError(err)
+					_ = deps.StatusUpdater.UpdateMessageStatus(ctx, p.MessageID, "failed", friendlyReason)
+					sse.PublishGlobal("message:outbound", map[string]interface{}{
+						"message_id": p.MessageID,
+						"device_id":  p.DeviceID,
+						"status":     "failed",
+					})
+				}
 			}
 			return fmt.Errorf("message:outbound: send: %w", err)
 		}
@@ -73,9 +86,36 @@ func HandleMessageOutbound(deps *OutboundDeps) asynq.HandlerFunc {
 		// Update message status to "sent"
 		if deps.StatusUpdater != nil {
 			_ = deps.StatusUpdater.UpdateMessageStatus(ctx, p.MessageID, "sent", "")
+			sse.PublishGlobal("message:outbound", map[string]interface{}{
+				"message_id": p.MessageID,
+				"device_id":  p.DeviceID,
+				"status":     "sent",
+			})
 		}
 
 		return nil
+	}
+}
+
+// mapFriendlyOutboundError converts raw technical error messages to human-friendly text
+func mapFriendlyOutboundError(err error) string {
+	if err == nil {
+		return ""
+	}
+	errMsg := strings.ToLower(err.Error())
+	switch {
+	case strings.Contains(errMsg, "not connected"):
+		return "Perangkat WhatsApp sedang terputus. Silakan sambungkan kembali perangkat Anda."
+	case strings.Contains(errMsg, "parse recipient jid") || strings.Contains(errMsg, "invalid jid"):
+		return "Format nomor tujuan WhatsApp tidak valid."
+	case strings.Contains(errMsg, "unsupported message type"):
+		return "Format media pesan belum didukung."
+	case strings.Contains(errMsg, "device sender not initialised"):
+		return "Layanan pengiriman WhatsApp sedang tidak siap."
+	case strings.Contains(errMsg, "timeout"):
+		return "Koneksi ke WhatsApp melebihi batas waktu (timeout)."
+	default:
+		return "Gagal mengirim pesan ke WhatsApp. Silakan periksa koneksi perangkat Anda."
 	}
 }
 

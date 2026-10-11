@@ -10,7 +10,7 @@ import (
 )
 
 func main() {
-	fmt.Println("=== AI Config Debug ===\n")
+	fmt.Println("=== AI Config Debug ===")
 
 	// Read AI config
 	aiConfig := ai.LoadConfig()
