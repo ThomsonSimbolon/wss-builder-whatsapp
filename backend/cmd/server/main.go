@@ -329,8 +329,8 @@ func seedDefaultUsers(db *gorm.DB) {
 func seedAISettings(db *gorm.DB) {
 	settings := []ai.AISetting{
 		{SettingKey: "gemini_api_key", SettingValue: ""},
-		{SettingKey: "gemini_model", SettingValue: "gemini-2.5-flash"},
-		{SettingKey: "gemini_base_url", SettingValue: "https://api.koboillm.com/v1"},
+		{SettingKey: "gemini_model", SettingValue: "gemini-1.5-flash"},
+		{SettingKey: "gemini_base_url", SettingValue: "https://generativelanguage.googleapis.com/v1beta/openai"},
 		{SettingKey: "rate_limit_per_minute", SettingValue: "10"},
 		{SettingKey: "default_monthly_quota", SettingValue: "100"},
 		{SettingKey: "feature_template_generator", SettingValue: "true"},

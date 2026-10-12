@@ -54,8 +54,8 @@ func buildConfig() *Config {
 	return &Config{
 		// Gemini API
 		GeminiAPIKey:  getEnv("GEMINI_API_KEY", ""),
-		GeminiModel:   getEnv("GEMINI_MODEL", "gemini-2.5-flash"),
-		GeminiBaseURL: getEnv("GEMINI_BASE_URL", "https://api.koboillm.com/v1"),
+		GeminiModel:   getEnv("GEMINI_MODEL", "gemini-1.5-flash"),
+		GeminiBaseURL: getEnv("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai"),
 
 		// Quota settings
 		DefaultMonthlyQuota: getEnvInt("AI_DEFAULT_MONTHLY_QUOTA", 100),
