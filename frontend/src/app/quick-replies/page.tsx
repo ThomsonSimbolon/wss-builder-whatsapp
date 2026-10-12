@@ -123,7 +123,7 @@ export default function QuickRepliesPage() {
                   </div>
                 ) : (
                   quickReplies.map((qr, index) => (
-                    <div key={qr.id} className="group relative overflow-hidden flex flex-col justify-between rounded-xl border border-line bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md hover:border-accent/40">
+                    <div key={qr.id} className="group relative overflow-hidden flex flex-col justify-between rounded-xl border border-line bg-white p-5 shadow-xs transition-colors hover:border-accent/40">
                       <div className="absolute top-0 left-0 w-full h-[3px] bg-gradient-to-r from-accent/80 to-accent" />
                       <div>
                         <div className="flex items-center justify-between gap-3 mb-3">

@@ -295,3 +295,10 @@ input:-webkit-autofill:active {
     padding-left: var(--sidebar-width, 256px);
   }
 }
+
+/* Hide Next.js floating dev portal overlay from overlapping sidebar footer */
+nextjs-portal,
+[data-nextjs-toast],
+[data-nextjs-dialog] {
+  display: none !important;
+}

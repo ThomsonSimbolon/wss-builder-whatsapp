@@ -60,7 +60,7 @@ function MetricCard({
   const currentStyle = styles[variant];
 
   return (
-    <div className={`group relative overflow-hidden rounded-xl border border-line bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md ${currentStyle.border}`}>
+    <div className={`group relative overflow-hidden rounded-xl border border-line bg-white p-5 shadow-xs transition-colors ${currentStyle.border}`}>
       <div className={`absolute top-0 left-0 w-full h-[4px] ${currentStyle.topLine}`} />
       <div className="flex items-start justify-between gap-3">
         <div>
@@ -70,7 +70,7 @@ function MetricCard({
             <p className="mt-1 text-xs font-semibold text-ink/60">{subValue}</p>
           )}
         </div>
-        <div className={`flex h-11 w-11 items-center justify-center rounded-xl transition-all duration-300 group-hover:scale-110 ${currentStyle.iconBox}`}>
+        <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${currentStyle.iconBox}`}>
           <Icon size={22} />
         </div>
       </div>

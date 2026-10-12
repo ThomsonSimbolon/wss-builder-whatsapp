@@ -93,14 +93,14 @@ function StatCard({ label, value, icon: Icon, colorClass }: {
   }
 
   return (
-    <div className={`group relative overflow-hidden rounded-xl border border-line bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md ${border}`}>
+    <div className={`group relative overflow-hidden rounded-xl border border-line bg-white p-5 shadow-xs transition-colors ${border}`}>
       <div className={`absolute top-0 left-0 w-full h-[4px] ${topLine}`} />
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400">{label}</p>
           <p className={`mt-2 text-2xl font-extrabold tracking-tight ${valText}`}>{value}</p>
         </div>
-        <div className={`flex h-11 w-11 items-center justify-center rounded-xl transition-all duration-300 group-hover:scale-110 ${iconBox}`}>
+        <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${iconBox}`}>
           <Icon size={22} />
         </div>
       </div>

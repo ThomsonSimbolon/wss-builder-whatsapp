@@ -6,6 +6,8 @@ import {
   PanelLeftClose, PanelLeftOpen, Menu,
   Send, Settings, Smartphone, Ticket, Users,
   BookOpen, HelpCircle, CheckSquare, X, Check, Shield, UsersRound, Sparkles,
+  Search, ArrowRight, CornerDownLeft, Command,
+  UserCheck, BookUser, Zap, ShieldCheck, Activity,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -19,31 +21,47 @@ import {
 import { useLogoutMutation } from '@/store/api/authApi';
 import { authActions } from '@/store/slices/authSlice';
 import { useTranslation } from '@/hooks/useTranslation';
+import { useGetDevicesQuery } from '@/store/api/deviceApi';
 
-type NavItem = {
+export type NavSectionKey = 'operations' | 'crm_growth' | 'management';
+
+export type NavItem = {
   label: string;
   href: string;
   icon: any;
+  section: NavSectionKey;
   allowedRoles?: ('admin' | 'cs' | 'marketing' | 'hrd')[];
+  description?: string;
 };
 
 const navItems: NavItem[] = [
-  { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-  { label: 'AI Template Generator', href: '/ai-template', icon: Sparkles, allowedRoles: ['admin', 'cs', 'marketing'] },
-  { label: 'Users', href: '/users', icon: Shield, allowedRoles: ['admin'] },
-  { label: 'Devices', href: '/devices', icon: Smartphone, allowedRoles: ['admin'] },
-  { label: 'Sessions', href: '/sessions', icon: Key, allowedRoles: ['admin'] },
-  { label: 'Inbox', href: '/inbox', icon: MessageSquare, allowedRoles: ['admin', 'cs'] },
-  { label: 'Customers', href: '/customers', icon: Users, allowedRoles: ['admin', 'cs', 'hrd'] },
-  { label: 'Quick Replies', href: '/quick-replies', icon: MessageCircle, allowedRoles: ['admin', 'cs'] },
-  { label: 'Tickets', href: '/tickets', icon: Ticket, allowedRoles: ['admin', 'cs', 'hrd'] },
-  { label: 'Contacts', href: '/contacts', icon: Users, allowedRoles: ['admin', 'cs', 'marketing', 'hrd'] },
-  { label: 'Templates', href: '/templates', icon: FileText, allowedRoles: ['admin', 'cs', 'marketing'] },
-  { label: 'Campaigns', href: '/campaigns', icon: Send, allowedRoles: ['admin', 'marketing'] },
-  { label: 'Teams', href: '/teams', icon: Briefcase, allowedRoles: ['admin', 'cs', 'marketing', 'hrd'] },
-  { label: 'Team Activity', href: '/team-activity', icon: UsersRound, allowedRoles: ['admin', 'hrd'] },
-  { label: 'Analytics', href: '/analytics', icon: BarChart3, allowedRoles: ['admin', 'hrd'] },
-  { label: 'Settings', href: '/settings', icon: Settings, allowedRoles: ['admin'] },
+  // 1. Operasional (Core Gateway & Chat CS)
+  { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, section: 'operations', description: 'Metrik & status sistem operasional' },
+  { label: 'Devices', href: '/devices', icon: Smartphone, section: 'operations', allowedRoles: ['admin'], description: 'Koneksi perangkat gateway WhatsApp' },
+  { label: 'Inbox', href: '/inbox', icon: MessageSquare, section: 'operations', allowedRoles: ['admin', 'cs'], description: 'Shared Inbox percakapan WhatsApp' },
+  { label: 'Quick Replies', href: '/quick-replies', icon: Zap, section: 'operations', allowedRoles: ['admin', 'cs'], description: 'Template balasan cepat shortcut' },
+  { label: 'Tickets', href: '/tickets', icon: Ticket, section: 'operations', allowedRoles: ['admin', 'cs', 'hrd'], description: 'Tiket bantuan & tracking SLA' },
+
+  // 2. CRM & Pemasaran (CRM Data, Template & Broadcast)
+  { label: 'Customers', href: '/customers', icon: UserCheck, section: 'crm_growth', allowedRoles: ['admin', 'cs', 'hrd'], description: 'CRM pelanggan & penugasan staf CS' },
+  { label: 'Contacts', href: '/contacts', icon: BookUser, section: 'crm_growth', allowedRoles: ['admin', 'cs', 'marketing', 'hrd'], description: 'Database kontak & tag segmentasi' },
+  { label: 'Templates', href: '/templates', icon: FileText, section: 'crm_growth', allowedRoles: ['admin', 'cs', 'marketing'], description: 'Koleksi template pesan broadcast' },
+  { label: 'AI Template Generator', href: '/ai-template', icon: Sparkles, section: 'crm_growth', allowedRoles: ['admin', 'cs', 'marketing'], description: 'Generator pesan promosi cerdas' },
+  { label: 'Campaigns', href: '/campaigns', icon: Send, section: 'crm_growth', allowedRoles: ['admin', 'marketing'], description: 'Kampanye broadcast blast pesan' },
+
+  // 3. Manajemen & Tim (Users, Teams, Sessions, Analytics & Settings)
+  { label: 'Users', href: '/users', icon: ShieldCheck, section: 'management', allowedRoles: ['admin'], description: 'Manajemen pengguna & hak akses peran' },
+  { label: 'Teams', href: '/teams', icon: UsersRound, section: 'management', allowedRoles: ['admin', 'cs', 'marketing', 'hrd'], description: 'Struktur tim kerja & divisi' },
+  { label: 'Team Activity', href: '/team-activity', icon: Activity, section: 'management', allowedRoles: ['admin', 'hrd'], description: 'Audit log aktivitas staf & jam kerja' },
+  { label: 'Sessions', href: '/sessions', icon: Key, section: 'management', allowedRoles: ['admin'], description: 'Daftar sesi login aktif & keamanan' },
+  { label: 'Analytics', href: '/analytics', icon: BarChart3, section: 'management', allowedRoles: ['admin', 'hrd'], description: 'Laporan respon SLA & performa konsol' },
+  { label: 'Settings', href: '/settings', icon: Settings, section: 'management', allowedRoles: ['admin'], description: 'Pengaturan sistem & konfigurasi' },
+];
+
+const navSections: { key: NavSectionKey; labelId: string; labelEn: string }[] = [
+  { key: 'operations', labelId: 'Operasional', labelEn: 'Operations' },
+  { key: 'crm_growth', labelId: 'CRM & Pemasaran', labelEn: 'CRM & Marketing' },
+  { key: 'management', labelId: 'Manajemen & Tim', labelEn: 'Management & Team' },
 ];
 
 // Sidebar pixel widths — used via inline styles to guarantee Tailwind JIT doesn't drop them
@@ -230,19 +248,19 @@ const getOnboardingChecklist = (role: string) => {
 const getNavLabel = (label: string, lang: 'id' | 'en') => {
   switch (label) {
     case 'Dashboard': return 'Dashboard';
-    case 'AI Template Generator': return lang === 'id' ? 'AI Template Generator' : 'AI Template Generator';
-    case 'Users': return lang === 'id' ? 'Pengguna' : 'Users';
     case 'Devices': return lang === 'id' ? 'Perangkat' : 'Devices';
-    case 'Sessions': return lang === 'id' ? 'Sesi' : 'Sessions';
     case 'Inbox': return lang === 'id' ? 'Kotak Masuk' : 'Shared Inbox';
-    case 'Customers': return lang === 'id' ? 'Pelanggan' : 'Customers';
     case 'Quick Replies': return lang === 'id' ? 'Balasan Cepat' : 'Quick Replies';
-    case 'Tickets': return lang === 'id' ? 'Tiket' : 'Tickets';
+    case 'Tickets': return lang === 'id' ? 'Tiket CS' : 'Support Tickets';
+    case 'Customers': return lang === 'id' ? 'Pelanggan CRM' : 'CRM Customers';
     case 'Contacts': return lang === 'id' ? 'Kontak' : 'Contacts';
     case 'Templates': return lang === 'id' ? 'Template Pesan' : 'Templates';
+    case 'AI Template Generator': return lang === 'id' ? 'Generator AI' : 'AI Generator';
     case 'Campaigns': return lang === 'id' ? 'Kampanye Blast' : 'Campaigns';
+    case 'Users': return lang === 'id' ? 'Pengguna' : 'Users';
     case 'Teams': return lang === 'id' ? 'Daftar Tim' : 'Teams';
     case 'Team Activity': return lang === 'id' ? 'Aktivitas Tim' : 'Team Activity';
+    case 'Sessions': return lang === 'id' ? 'Sesi Login' : 'Sessions';
     case 'Analytics': return lang === 'id' ? 'Analitik' : 'Analytics';
     case 'Settings': return lang === 'id' ? 'Pengaturan' : 'Settings';
     default: return label;
@@ -298,6 +316,32 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const notifications = notifRes?.data ?? [];
   const unreadCount = notifications.filter((n) => !n.is_read).length;
 
+  // Device Query for Live Gateway Status in Header
+  const { data: devicesRes } = useGetDevicesQuery(undefined, {
+    skip: !user,
+    pollingInterval: 15000,
+  });
+  const devices = devicesRes?.data ?? [];
+  const connectedDevicesCount = devices.filter((d) => d.status?.toLowerCase() === 'connected').length;
+
+  // Command Palette State & Shortcut
+  const [showCommandPalette, setShowCommandPalette] = useState(false);
+  const [commandSearch, setCommandSearch] = useState('');
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setShowCommandPalette((prev) => !prev);
+      }
+      if (e.key === 'Escape') {
+        setShowCommandPalette(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
   async function handleMarkRead(id: number) {
     try {
       await markRead(id).unwrap();
@@ -351,6 +395,21 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     })
     : navItems.filter((item) => !item.allowedRoles);
 
+  const getCurrentPageTitle = () => {
+    if (pathname === '/dashboard') return 'Dashboard';
+    const match = navItems.find((item) => item.href !== '/dashboard' && pathname.startsWith(item.href));
+    if (match) return getNavLabel(match.label, lang);
+    return 'Konsol Operasional';
+  };
+
+  const commandPaletteItems = filteredNavItems.filter((item) => {
+    if (!commandSearch.trim()) return true;
+    const q = commandSearch.toLowerCase();
+    const label = getNavLabel(item.label, lang).toLowerCase();
+    const desc = (item.description || '').toLowerCase();
+    return label.includes(q) || desc.includes(q);
+  });
+
   async function handleLogout() {
     try { await logout().unwrap(); } catch (_) { /* ignore */ }
     dispatch(authActions.clearSession());
@@ -365,10 +424,10 @@ export function DashboardShell({ children }: { children: ReactNode }) {
       {/* ── Sidebar ─────────────────────────────────────────────────────── */}
       <aside
         style={{ width: sidebarPx, transition: 'width 200ms ease-in-out' }}
-        className="fixed inset-y-0 left-0 hidden border-r border-line bg-white py-5 lg:flex lg:flex-col lg:justify-between overflow-hidden"
+        className="fixed inset-y-0 left-0 hidden border-r border-line bg-white pb-3 lg:flex lg:flex-col lg:justify-between overflow-hidden z-30"
       >
-        {/* Logo + brand + toggle (STATIC) */}
-        <div className={`border-b border-line pb-4 flex items-center px-4 shrink-0 ${collapsed ? 'justify-center' : 'gap-3'
+        {/* Logo + brand + toggle (STATIC) — Exactly h-16 (64px) to align seamlessly with TopBar */}
+        <div className={`h-16 border-b border-line flex items-center px-4 shrink-0 ${collapsed ? 'justify-center' : 'gap-3'
           }`}>
           {collapsed ? (
             /* Collapsed: logo only, clicking it expands */
@@ -376,12 +435,15 @@ export function DashboardShell({ children }: { children: ReactNode }) {
               type="button"
               onClick={toggleSidebar}
               title="Tampilkan sidebar"
-              className="flex h-9 w-9 items-center justify-center rounded-lg hover:ring-2 hover:ring-accent/30 transition-all"
+              className="flex h-8 w-8 items-center justify-center rounded-lg hover:ring-2 hover:ring-accent/30 transition-all shrink-0"
             >
               <img
                 src="/logo.png"
                 alt="TECH WSS Logo"
-                className="h-9 w-9 rounded-lg object-cover bg-accent/5 border border-line"
+                width={32}
+                height={32}
+                style={{ width: '32px', height: '32px', maxWidth: '32px', maxHeight: '32px' }}
+                className="h-8 w-8 rounded-lg object-contain bg-accent/5 border border-line shrink-0"
               />
             </button>
           ) : (
@@ -390,11 +452,14 @@ export function DashboardShell({ children }: { children: ReactNode }) {
               <img
                 src="/logo.png"
                 alt="TECH WSS Logo"
-                className="h-9 w-9 shrink-0 rounded-lg object-cover bg-accent/5 border border-line"
+                width={32}
+                height={32}
+                style={{ width: '32px', height: '32px', maxWidth: '32px', maxHeight: '32px' }}
+                className="h-8 w-8 shrink-0 rounded-lg object-contain bg-accent/5 border border-line"
               />
-              <div className="flex-1 overflow-hidden">
-                <p className="text-sm font-semibold text-ink leading-tight truncate">TECH WSS</p>
-                <p className="text-[10px] text-ink/55 mt-0.5">Enterprise console</p>
+              <div className="flex-1 overflow-hidden min-w-0">
+                <p className="text-sm font-bold text-ink leading-tight truncate">TECH WSS</p>
+                <p className="text-[10px] text-ink/50 mt-0.5 truncate">Enterprise console</p>
               </div>
               <button
                 type="button"
@@ -408,59 +473,87 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           )}
         </div>
 
-        {/* Nav items (SCROLLABLE) */}
-        <nav className={`flex-1 overflow-y-auto custom-scrollbar flex flex-col gap-1 py-5 ${collapsed ? 'px-2' : 'px-4'}`}>
-          {filteredNavItems.map((item) => {
-            const isActive = pathname === item.href;
+        {/* Nav items (SCROLLABLE with categorized 3-pillar sections) */}
+        <nav className={`flex-1 overflow-y-auto custom-scrollbar flex flex-col gap-2.5 py-2.5 ${collapsed ? 'px-2' : 'px-3'}`}>
+          {navSections.map((sec) => {
+            const sectionItems = filteredNavItems.filter((item) => item.section === sec.key);
+            if (sectionItems.length === 0) return null;
             return (
-              <Link
-                key={item.label}
-                href={item.href}
-                title={collapsed ? item.label : undefined}
-                className={`flex h-10 items-center rounded-md text-sm transition-colors shrink-0 ${collapsed ? 'justify-center px-0' : 'gap-3 px-3'
-                  } ${isActive ? 'bg-accent text-white' : 'text-ink/70 hover:bg-surface hover:text-ink'
-                  }`}
-              >
-                <item.icon size={18} className="shrink-0" />
-                {!collapsed && <span className="truncate">{getNavLabel(item.label, lang)}</span>}
-              </Link>
+              <div key={sec.key} className="flex flex-col gap-0.5">
+                {!collapsed && (
+                  <p className="text-[9.5px] font-bold uppercase tracking-wider text-ink/40 px-2.5 pt-1.5 pb-1 select-none">
+                    {lang === 'id' ? sec.labelId : sec.labelEn}
+                  </p>
+                )}
+                {sectionItems.map((item) => {
+                  const isActive = pathname === item.href;
+                  return (
+                    <Link
+                      key={item.label}
+                      href={item.href}
+                      title={collapsed ? `${getNavLabel(item.label, lang)} — ${item.description || ''}` : undefined}
+                      className={`group relative flex h-8 items-center text-[12.5px] transition-all shrink-0 ${
+                        collapsed ? 'justify-center px-0 rounded-lg' : 'gap-2.5 px-2.5 rounded-lg'
+                      } ${
+                        isActive
+                          ? 'bg-accent/10 text-accent font-semibold'
+                          : 'text-ink/70 hover:bg-surface hover:text-ink font-medium'
+                      }`}
+                    >
+                      {/* Left indicator bar for active item */}
+                      {isActive && !collapsed && (
+                        <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-accent" />
+                      )}
+                      <item.icon
+                        size={16}
+                        className={`shrink-0 transition-colors ${
+                          isActive ? 'text-accent' : 'text-ink/50 group-hover:text-ink'
+                        }`}
+                      />
+                      {!collapsed && <span className="truncate">{getNavLabel(item.label, lang)}</span>}
+                    </Link>
+                  );
+                })}
+              </div>
             );
           })}
         </nav>
 
-        {/* Bottom section: user profile + toggle */}
-        <div className={`mt-auto flex flex-col gap-3 shrink-0 ${collapsed ? 'px-2' : 'px-4'}`}>
-
+        {/* Bottom section: user profile */}
+        <div className={`mt-auto shrink-0 ${collapsed ? 'px-2 pb-2' : 'px-3 pb-3'}`}>
           {/* User profile — only after mount */}
           {mounted && !isBootstrapping && user && !collapsed && (
-            <div className="border-t border-line pt-4">
-              <div className="flex items-center gap-3 px-1">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent text-white font-semibold text-sm">
-                  {user.name.charAt(0).toUpperCase()}
+            <div className="rounded-xl border border-line bg-surface/60 p-2 transition-all hover:bg-surface shadow-2xs">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent text-white font-bold text-xs shadow-xs">
+                    {user.name.charAt(0).toUpperCase()}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs font-semibold text-ink leading-tight">{user.name}</p>
+                    <span className="inline-block rounded bg-accent/10 px-1.5 py-0.5 text-[9px] font-bold uppercase text-accent tracking-wider leading-none mt-1">
+                      {user.role}
+                    </span>
+                  </div>
                 </div>
-                <div className="flex-1 overflow-hidden">
-                  <p className="truncate text-sm font-medium text-ink">{user.name}</p>
-                  <span className="inline-block rounded bg-accent/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-accent tracking-wider mt-0.5">
-                    {user.role}
-                  </span>
-                </div>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  title={trans('logout') as string}
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-ink/40 hover:text-red-600 hover:bg-red-50 transition-colors"
+                >
+                  <LogOut size={15} />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="mt-3 flex w-full h-9 items-center justify-center gap-2 rounded-md border border-red-200 text-sm font-medium text-red-700 hover:bg-red-50 transition-colors"
-              >
-                <LogOut size={16} /> {trans('logout')}
-              </button>
             </div>
           )}
 
           {/* Collapsed: avatar + logout icon only */}
           {mounted && !isBootstrapping && user && collapsed && (
-            <div className="border-t border-line pt-3 flex flex-col items-center gap-2">
+            <div className="flex flex-col items-center gap-2 pt-2 border-t border-line/60">
               <div
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-accent text-white font-semibold text-sm"
-                title={user.name}
+                className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-white font-bold text-xs shadow-xs"
+                title={`${user.name} (${user.role})`}
               >
                 {user.name.charAt(0).toUpperCase()}
               </div>
@@ -468,19 +561,16 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                 type="button"
                 onClick={handleLogout}
                 title="Keluar"
-                className="flex h-9 w-9 items-center justify-center rounded-md border border-red-200 text-red-700 hover:bg-red-50 transition-colors"
+                className="flex h-7 w-7 items-center justify-center rounded-lg text-ink/40 hover:text-red-600 hover:bg-red-50 transition-colors"
               >
-                <LogOut size={16} />
+                <LogOut size={15} />
               </button>
             </div>
           )}
-
         </div>
       </aside>
 
       {/* ── Main content ─────────────────────────────────────────────────── */}
-      {/* paddingLeft matches sidebar width so content sits beside the fixed sidebar on desktop.
-          On mobile the sidebar is hidden (hidden lg:flex) so we only apply padding-left on large screens (lg). */}
       <div
         style={{
           '--sidebar-width': mounted ? `${sidebarPx}px` : '256px',
@@ -488,41 +578,92 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         } as React.CSSProperties}
         className="min-h-screen dashboard-main-content lg:block"
       >
-        <header className="sticky top-0 z-10 flex h-16 items-center justify-between border-b border-line bg-white px-4 lg:px-8">
-          <div className="flex items-center gap-3">
-            {/* Hamburger menu button - visible only on mobile */}
+        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-line bg-white/95 backdrop-blur-xs px-4 lg:px-8">
+          <div className="flex items-center gap-3 min-w-0">
+            {/* Hamburger menu button - visible on mobile and tablets below lg */}
             <button
               type="button"
               onClick={() => setMobileNavOpen(true)}
-              className="flex h-9 w-9 items-center justify-center rounded-md border border-line text-ink/70 hover:bg-surface transition-colors md:hidden"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-line text-ink/70 hover:bg-surface transition-colors lg:hidden"
               title="Menu"
             >
               <Menu size={18} />
             </button>
-            <div>
-              <p className="text-sm font-medium text-ink">Workspace</p>
-              <p className="text-xs text-ink/55">Development foundation</p>
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="text-xs font-semibold text-ink/45 hidden sm:inline">TECH WSS</span>
+              <span className="text-xs text-ink/30 hidden sm:inline">/</span>
+              <h2 className="text-sm font-bold text-ink truncate">{getCurrentPageTitle()}</h2>
+              <div className="hidden xl:flex items-center gap-1.5 ml-2 rounded-full border border-line/60 bg-surface/50 px-2.5 py-0.5 text-[10px] font-medium text-ink/65">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                Cluster v2.4 Active
+              </div>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+
+          <div className="flex items-center gap-2 shrink-0">
+            {/* Search / Command Palette Bar — Placed beside WhatsApp Gateway status */}
+            <button
+              type="button"
+              onClick={() => {
+                setCommandSearch('');
+                setShowCommandPalette(true);
+              }}
+              className="hidden md:flex h-9 w-48 lg:w-60 items-center justify-between rounded-lg border border-line/80 bg-surface/60 px-3 text-xs text-ink/50 hover:border-accent/40 hover:bg-surface transition-colors group shrink-0"
+            >
+              <span className="flex items-center gap-2 truncate">
+                <Search size={14} className="text-ink/40 group-hover:text-accent transition-colors shrink-0" />
+                <span className="truncate">{lang === 'id' ? 'Cari menu / fitur...' : 'Search features...'}</span>
+              </span>
+              <kbd className="hidden sm:inline-flex items-center gap-0.5 rounded border border-line bg-white px-1.5 py-0.5 text-[10px] font-semibold text-ink/60 shadow-2xs shrink-0">
+                Ctrl K
+              </kbd>
+            </button>
+
+            {/* WhatsApp Gateway Status for Admin — Aligned h-9 with adjacent buttons */}
+            {mounted && user?.role === 'admin' && (
+              <Link
+                href="/devices"
+                title={lang === 'id' ? 'Status Gateway WhatsApp' : 'WhatsApp Gateway Status'}
+                className={`hidden sm:flex h-9 items-center gap-2 rounded-lg border px-3 text-xs font-semibold transition-colors ${
+                  connectedDevicesCount > 0
+                    ? 'border-emerald-200 bg-emerald-50/70 text-emerald-700 hover:bg-emerald-100/60'
+                    : 'border-amber-200 bg-amber-50/70 text-amber-700 hover:bg-amber-100/60'
+                }`}
+              >
+                <span
+                  className={`h-2 w-2 rounded-full shrink-0 ${
+                    connectedDevicesCount > 0 ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'
+                  }`}
+                />
+                <span className="text-xs">
+                  {connectedDevicesCount > 0
+                    ? `${connectedDevicesCount} Perangkat Online`
+                    : (lang === 'id' ? '0 Nomor Terhubung' : '0 Devices Connected')}
+                </span>
+              </Link>
+            )}
+
+            {/* Guide & Help Drawer Button */}
             <button
               onClick={() => setShowGuideDrawer(true)}
               type="button"
-              className="flex h-9 w-9 items-center justify-center rounded-md border border-line text-ink/70 hover:bg-surface transition-colors"
-              title="Pusat Panduan & Pengaturan"
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-line text-ink/70 hover:bg-surface transition-colors"
+              title={lang === 'id' ? 'Pusat Panduan & Bantuan' : 'Help & Guidebook'}
             >
-              <Settings size={18} />
+              <BookOpen size={17} />
             </button>
 
+            {/* Notification Bell */}
             <div className="relative">
               <button
                 onClick={() => setShowNotifDropdown(!showNotifDropdown)}
                 type="button"
-                className="relative flex h-9 w-9 items-center justify-center rounded-md border border-line text-ink/70 hover:bg-surface transition-colors"
+                className="relative flex h-9 w-9 items-center justify-center rounded-lg border border-line text-ink/70 hover:bg-surface transition-colors"
+                title={lang === 'id' ? 'Notifikasi' : 'Notifications'}
               >
-                <Bell size={18} />
+                <Bell size={17} />
                 {unreadCount > 0 && (
-                  <span className="absolute top-1 right-1 flex h-2.5 w-2.5 rounded-full bg-red-500 ring-1 ring-white" />
+                  <span className="absolute top-1.5 right-1.5 flex h-2 w-2 rounded-full bg-red-500 ring-2 ring-white" />
                 )}
               </button>
 
@@ -579,7 +720,8 @@ export function DashboardShell({ children }: { children: ReactNode }) {
               <button
                 type="button"
                 onClick={handleLogout}
-                className="flex h-9 items-center gap-2 rounded-md border border-red-200 px-3 text-sm text-red-700 hover:bg-red-50 lg:hidden"
+                className="flex h-9 w-9 sm:w-auto items-center justify-center sm:justify-start gap-2 rounded-lg border border-red-200 px-0 sm:px-3 text-sm text-red-700 hover:bg-red-50 transition-colors lg:hidden"
+                title={lang === 'id' ? 'Keluar' : 'Logout'}
               >
                 <LogOut size={16} />
                 <span className="hidden sm:inline">Keluar</span>
@@ -612,13 +754,16 @@ export function DashboardShell({ children }: { children: ReactNode }) {
               mobileNavOpen ? 'translate-x-0' : '-translate-x-full'
             }`}
           >
-            {/* Header: Logo + Close button */}
-            <div className="flex items-center justify-between border-b border-line px-4 py-4 shrink-0">
+            {/* Header: Logo + Close button — Matches h-16 header */}
+            <div className="flex h-16 items-center justify-between border-b border-line px-4 shrink-0">
               <div className="flex items-center gap-3">
                 <img
                   src="/logo.png"
                   alt="TECH WSS Logo"
-                  className="h-9 w-9 shrink-0 rounded-lg object-cover bg-accent/5 border border-line"
+                  width={36}
+                  height={36}
+                  style={{ width: '36px', height: '36px', maxWidth: '36px', maxHeight: '36px' }}
+                  className="h-9 w-9 shrink-0 rounded-lg object-contain bg-accent/5 border border-line"
                 />
                 <div>
                   <p className="text-sm font-semibold text-ink leading-tight">TECH WSS</p>
@@ -635,22 +780,38 @@ export function DashboardShell({ children }: { children: ReactNode }) {
               </button>
             </div>
 
-            {/* Navigation items - scrollable */}
-            <nav className="flex-1 overflow-y-auto custom-scrollbar py-4 px-3 flex flex-col gap-1">
-              {filteredNavItems.map((item) => {
-                const isActive = pathname === item.href;
+            {/* Navigation items - scrollable with categories */}
+            <nav className="flex-1 overflow-y-auto custom-scrollbar py-3 px-3 flex flex-col gap-3">
+              {navSections.map((sec) => {
+                const sectionItems = filteredNavItems.filter((item) => item.section === sec.key);
+                if (sectionItems.length === 0) return null;
                 return (
-                  <Link
-                    key={item.label}
-                    href={item.href}
-                    onClick={() => setMobileNavOpen(false)}
-                    className={`flex h-10 items-center rounded-md text-sm transition-colors gap-3 px-3 ${
-                      isActive ? 'bg-accent text-white' : 'text-ink/70 hover:bg-surface hover:text-ink'
-                    }`}
-                  >
-                    <item.icon size={18} className="shrink-0" />
-                    <span className="truncate">{getNavLabel(item.label, lang)}</span>
-                  </Link>
+                  <div key={sec.key} className="flex flex-col gap-1">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-ink/40 px-2.5 pt-1.5 pb-0.5 select-none">
+                      {lang === 'id' ? sec.labelId : sec.labelEn}
+                    </p>
+                    {sectionItems.map((item) => {
+                      const isActive = pathname === item.href;
+                      return (
+                        <Link
+                          key={item.label}
+                          href={item.href}
+                          onClick={() => setMobileNavOpen(false)}
+                          className={`relative flex h-8 items-center rounded-lg text-xs font-medium transition-all gap-2.5 px-2.5 ${
+                            isActive
+                              ? 'bg-accent/10 text-accent font-semibold'
+                              : 'text-ink/75 hover:bg-surface hover:text-ink'
+                          }`}
+                        >
+                          {isActive && (
+                            <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-accent" />
+                          )}
+                          <item.icon size={16} className={`shrink-0 ${isActive ? 'text-accent' : 'text-ink/65'}`} />
+                          <span className="truncate">{getNavLabel(item.label, lang)}</span>
+                        </Link>
+                      );
+                    })}
+                  </div>
                 );
               })}
             </nav>
@@ -876,6 +1037,86 @@ export function DashboardShell({ children }: { children: ReactNode }) {
               WSS Builder &copy; 2026. All rights reserved.
             </div>
           </aside>
+        </>
+      )}
+
+      {/* ── Command Palette (Ctrl+K) Modal ──────────────────────────────── */}
+      {mounted && showCommandPalette && (
+        <>
+          <div
+            onClick={() => setShowCommandPalette(false)}
+            className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs transition-opacity duration-150"
+          />
+          <div className="fixed inset-x-0 top-[15%] z-50 mx-auto max-w-xl px-4 animate-in fade-in zoom-in-95 duration-150">
+            <div className="overflow-hidden rounded-2xl border border-line bg-white shadow-2xl">
+              <div className="flex items-center gap-3 border-b border-line px-4 py-3.5">
+                <Search size={18} className="text-ink/40" />
+                <input
+                  type="text"
+                  autoFocus
+                  value={commandSearch}
+                  onChange={(e) => setCommandSearch(e.target.value)}
+                  placeholder={lang === 'id' ? 'Ketik nama menu, fitur, atau aksi...' : 'Type menu, feature, or action...'}
+                  className="flex-1 bg-transparent text-sm text-ink placeholder-ink/40 outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowCommandPalette(false)}
+                  className="rounded-md p-1 text-ink/40 hover:bg-surface hover:text-ink transition-colors"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              <div className="max-h-80 overflow-y-auto p-2">
+                {commandPaletteItems.length === 0 ? (
+                  <div className="py-8 text-center text-xs text-ink/45">
+                    {lang === 'id' ? 'Tidak ada menu atau fitur yang cocok.' : 'No matching menu or feature.'}
+                  </div>
+                ) : (
+                  commandPaletteItems.map((item) => (
+                    <button
+                      key={item.href}
+                      type="button"
+                      onClick={() => {
+                        setShowCommandPalette(false);
+                        router.push(item.href);
+                      }}
+                      className="flex w-full items-center justify-between rounded-xl p-2.5 text-left hover:bg-surface transition-colors group"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface text-ink/70 group-hover:bg-accent group-hover:text-white transition-colors">
+                          <item.icon size={16} />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-ink group-hover:text-accent transition-colors truncate">
+                            {getNavLabel(item.label, lang)}
+                          </p>
+                          <p className="text-[11px] text-ink/50 truncate">
+                            {item.description || item.href}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0 ml-2">
+                        <span className="rounded bg-surface px-1.5 py-0.5 text-[9px] font-medium text-ink/50 uppercase">
+                          {item.section}
+                        </span>
+                        <ArrowRight size={14} className="text-ink/30 group-hover:text-accent transition-colors" />
+                      </div>
+                    </button>
+                  ))
+                )}
+              </div>
+
+              <div className="flex items-center justify-between border-t border-line/70 bg-surface/50 px-4 py-2 text-[10px] text-ink/50">
+                <span>Pencarian Cepat Enterprise</span>
+                <div className="flex items-center gap-2">
+                  <span>↵ Pilih</span>
+                  <span>Esc Tutup</span>
+                </div>
+              </div>
+            </div>
+          </div>
         </>
       )}
     </div>

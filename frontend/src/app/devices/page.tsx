@@ -278,7 +278,7 @@ export default function DevicesPage() {
                   className="flex flex-col gap-3 px-4 py-4 sm:grid sm:gap-4 sm:px-5 sm:py-4 lg:grid lg:grid-cols-[1fr_auto] lg:items-center"
                 >
                   <div className="flex items-center gap-3.5">
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-accent/80 to-accent text-white shadow-md shadow-accent/15 transition-all duration-300 group-hover:scale-105">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-accent/80 to-accent text-white shadow-xs">
                       <Smartphone size={22} />
                     </div>
                     <div>

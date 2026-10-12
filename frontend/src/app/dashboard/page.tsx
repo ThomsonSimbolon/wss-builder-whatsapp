@@ -122,51 +122,60 @@ export default function DashboardPage() {
   // Sidebar components
   const QuickActionsWidget = () => (
     <div className="rounded-xl border border-line bg-white p-5 shadow-sm transition-all duration-300 hover:shadow-md">
-      <div className="flex items-center gap-2.5 border-b border-line/60 pb-3 mb-4">
-        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-sky-400 to-sky-600 text-white shadow-sm shadow-sky-100 dark:shadow-none">
-          <Zap size={18} />
+      <div className="flex items-center justify-between border-b border-line/60 pb-3 mb-4">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-sky-400 to-sky-600 text-white shadow-sm shadow-sky-100 dark:shadow-none">
+            <Zap size={16} />
+          </div>
+          <div>
+            <h3 className="font-bold text-sm text-ink">{lang === 'id' ? 'Akses Cepat' : 'Quick Actions'}</h3>
+            <p className="text-[11px] text-ink/50 leading-none mt-0.5">{lang === 'id' ? 'Tindakan operasional instan' : 'Instant operations'}</p>
+          </div>
         </div>
-        <div>
-          <h3 className="font-bold text-ink">Akses Cepat</h3>
-          <p className="text-[11px] text-ink/50 leading-none mt-0.5">Tindakan operasional instan</p>
-        </div>
+        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-ink/60">
+          Pintasan
+        </span>
       </div>
       <div className="grid grid-cols-2 gap-2.5">
         <Link
           href="/inbox"
-          className="group flex flex-col items-center justify-center rounded-lg border border-line/60 bg-slate-50/20 p-3.5 text-center transition-all hover:bg-slate-50 dark:hover:bg-slate-900/30 hover:border-sky-500/30 shadow-xs"
+          className="group flex flex-col items-start rounded-xl border border-line/70 bg-surface/30 p-3 transition-colors hover:bg-surface hover:border-sky-400/50 hover:shadow-2xs"
         >
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-sky-400 to-sky-500 text-white mb-2 transition-transform group-hover:scale-110 shadow-sm shadow-sky-100 dark:shadow-none">
-            <MessageSquare size={18} />
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-sky-400 to-sky-500 text-white mb-2 shadow-xs">
+            <MessageSquare size={17} />
           </div>
-          <span className="text-[11px] font-bold text-ink/80 group-hover:text-sky-600 dark:group-hover:text-sky-400">Kotak Masuk</span>
+          <span className="text-xs font-bold text-ink group-hover:text-sky-600 dark:group-hover:text-sky-400">Kotak Masuk</span>
+          <span className="text-[10px] text-ink/50 mt-0.5 line-clamp-1">Tangani chat pelanggan</span>
         </Link>
         <Link
           href="/campaigns"
-          className="group flex flex-col items-center justify-center rounded-lg border border-line/60 bg-slate-50/20 p-3.5 text-center transition-all hover:bg-slate-50 dark:hover:bg-slate-900/30 hover:border-purple-500/30 shadow-xs"
+          className="group flex flex-col items-start rounded-xl border border-line/70 bg-surface/30 p-3 transition-colors hover:bg-surface hover:border-purple-400/50 hover:shadow-2xs"
         >
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-purple-400 to-purple-500 text-white mb-2 transition-transform group-hover:scale-110 shadow-sm shadow-purple-100 dark:shadow-none">
-            <Send size={18} />
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-purple-400 to-purple-500 text-white mb-2 shadow-xs">
+            <Send size={17} />
           </div>
-          <span className="text-[11px] font-bold text-ink/80 group-hover:text-purple-600 dark:group-hover:text-purple-400">Kampanye</span>
+          <span className="text-xs font-bold text-ink group-hover:text-purple-600 dark:group-hover:text-purple-400">Kampanye Blast</span>
+          <span className="text-[10px] text-ink/50 mt-0.5 line-clamp-1">Kirim broadcast massal</span>
         </Link>
         <Link
           href="/devices"
-          className="group flex flex-col items-center justify-center rounded-lg border border-line/60 bg-slate-50/20 p-3.5 text-center transition-all hover:bg-slate-50 dark:hover:bg-slate-900/30 hover:border-accent/30 shadow-xs"
+          className="group flex flex-col items-start rounded-xl border border-line/70 bg-surface/30 p-3 transition-colors hover:bg-surface hover:border-accent/50 hover:shadow-2xs"
         >
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-accent/80 to-accent text-white mb-2 transition-transform group-hover:scale-110 shadow-sm shadow-accent/10 dark:shadow-none">
-            <Smartphone size={18} />
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-accent/80 to-accent text-white mb-2 shadow-xs">
+            <Smartphone size={17} />
           </div>
-          <span className="text-[11px] font-bold text-ink/80 group-hover:text-accent dark:group-hover:text-accent/80">Perangkat</span>
+          <span className="text-xs font-bold text-ink group-hover:text-accent">Perangkat</span>
+          <span className="text-[10px] text-ink/50 mt-0.5 line-clamp-1">Scan QR & gateway</span>
         </Link>
         <Link
           href="/contacts"
-          className="group flex flex-col items-center justify-center rounded-lg border border-line/60 bg-slate-50/20 p-3.5 text-center transition-all hover:bg-slate-50 dark:hover:bg-slate-900/30 hover:border-teal-500/30 shadow-xs"
+          className="group flex flex-col items-start rounded-xl border border-line/70 bg-surface/30 p-3 transition-colors hover:bg-surface hover:border-teal-400/50 hover:shadow-2xs"
         >
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-teal-400 to-teal-500 text-white mb-2 transition-transform group-hover:scale-110 shadow-sm shadow-teal-100 dark:shadow-none">
-            <Users size={18} />
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-teal-400 to-teal-500 text-white mb-2 shadow-xs">
+            <Users size={17} />
           </div>
-          <span className="text-[11px] font-bold text-ink/80 group-hover:text-teal-600 dark:group-hover:text-teal-400">Kontak</span>
+          <span className="text-xs font-bold text-ink group-hover:text-teal-600 dark:group-hover:text-teal-400">Kontak CRM</span>
+          <span className="text-[10px] text-ink/50 mt-0.5 line-clamp-1">Kelola & impor data</span>
         </Link>
       </div>
     </div>
@@ -176,29 +185,44 @@ export default function DashboardPage() {
     <DashboardShell>
       <RoleGate>
         <div className="flex flex-col gap-6">
-          {/* Welcome Greeting Banner */}
-          <div className="relative overflow-hidden rounded-xl border border-line bg-white bg-gradient-to-r from-accent/5 via-transparent to-transparent p-6 shadow-sm">
-            <div className="absolute right-6 top-6 hidden lg:block text-accent/5">
-              <Activity size={90} strokeWidth={1} />
-            </div>
-            <div className="flex flex-col gap-1 max-w-3xl">
-              <span className="text-[10px] font-bold text-accent uppercase tracking-widest">
-                {user?.role ? user.role.toUpperCase() : 'USER'} CONSOLE
-              </span>
-              <h1 className="text-2xl font-bold text-ink sm:text-3xl tracking-tight">
-                {greeting ? `${greeting}, ${user?.name || 'User'}` : (lang === 'id' ? 'Selamat Datang!' : 'Welcome!')} 👋
-              </h1>
-              <p className="text-xs sm:text-sm text-ink/60 leading-relaxed mt-1">
-                {lang === 'id'
-                  ? 'Pantau performa layanan WhatsApp, manajemen perangkat, dan produktivitas tim secara real-time.'
-                  : 'Monitor WhatsApp service performance, device management, and team productivity in real-time.'}
-              </p>
-              {currentDate && (
-                <div className="mt-4 flex items-center gap-2 text-xs font-semibold text-ink/60 bg-slate-50/50 w-fit px-3.5 py-1.5 rounded-lg border border-line/40">
-                  <span className="h-2 w-2 rounded-full bg-accent animate-pulse" />
-                  {currentDate}
+          {/* Executive Overview Greeting Banner */}
+          <div className="relative overflow-hidden rounded-2xl border border-line bg-white p-5 shadow-xs transition-all">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div className="flex flex-col gap-1 max-w-2xl">
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex items-center gap-1 rounded bg-accent/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-accent">
+                    <Shield size={11} />
+                    {user?.role ? user.role.toUpperCase() : 'USER'} CONSOLE
+                  </span>
+                  <span className="hidden sm:inline text-xs text-ink/30">•</span>
+                  <span className="text-xs text-ink/50 hidden sm:inline">
+                    {lang === 'id' ? 'Cluster Operasional Aktif' : 'Operational Cluster Active'}
+                  </span>
                 </div>
-              )}
+                <h1 className="text-xl sm:text-2xl font-extrabold text-ink tracking-tight">
+                  {greeting ? `${greeting}, ${user?.name || 'User'}` : (lang === 'id' ? 'Selamat Datang!' : 'Welcome!')} 👋
+                </h1>
+                <p className="text-xs text-ink/65 leading-relaxed">
+                  {lang === 'id'
+                    ? 'Pantau performa layanan WhatsApp, manajemen perangkat, dan produktivitas tim secara real-time.'
+                    : 'Monitor WhatsApp service performance, device management, and team productivity in real-time.'}
+                </p>
+              </div>
+
+              {/* Status and Date Quick Badges */}
+              <div className="flex flex-wrap sm:flex-col items-start sm:items-end gap-2 shrink-0">
+                {currentDate && (
+                  <div className="flex items-center gap-2 text-xs font-medium text-ink/70 bg-surface/80 px-3 py-1.5 rounded-lg border border-line/60">
+                    <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                    <span>{currentDate}</span>
+                  </div>
+                )}
+                <div className="flex items-center gap-2 text-[11px] font-semibold text-emerald-700 bg-emerald-50/80 px-2.5 py-1 rounded-lg border border-emerald-200/60">
+                  <span>Engine v2.4 Ready</span>
+                  <span className="text-emerald-400">|</span>
+                  <span>99.9% Uptime</span>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -261,101 +285,139 @@ export default function DashboardPage() {
                   <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                     <Link
                       href="/devices"
-                      className="group relative overflow-hidden rounded-xl border border-line bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md hover:border-accent/40"
+                      className={`group relative overflow-hidden rounded-xl border bg-white p-5 shadow-xs transition-colors ${
+                        stats.activeDevices === 0
+                          ? 'border-amber-300 ring-1 ring-amber-100/70 hover:border-amber-400'
+                          : 'border-line hover:border-accent/40'
+                      }`}
                     >
-                      <div className="absolute top-0 left-0 w-full h-[4px] bg-gradient-to-r from-accent/80 to-accent" />
+                      <div className={`absolute top-0 left-0 w-full h-[4px] ${
+                        stats.activeDevices === 0 ? 'bg-amber-500' : 'bg-gradient-to-r from-accent/80 to-accent'
+                      }`} />
                       <div className="flex items-start justify-between gap-3">
                         <div>
-                          <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400">
-                            {lang === 'id' ? 'Device Aktif' : 'Active Devices'}
-                          </p>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400">
+                              {lang === 'id' ? 'Device Aktif' : 'Active Devices'}
+                            </p>
+                            {stats.activeDevices === 0 ? (
+                              <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[9px] font-bold text-amber-700 border border-amber-200">
+                                {lang === 'id' ? 'Perlu Scan QR' : 'Needs QR'}
+                              </span>
+                            ) : (
+                              <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[9px] font-bold text-emerald-700 border border-emerald-200">
+                                Online
+                              </span>
+                            )}
+                          </div>
                           <p className="mt-2 text-3xl font-extrabold tracking-tight text-ink">{stats.activeDevices}</p>
                           <p className="mt-1.5 text-xs font-semibold text-ink/60">
-                            {lang === 'id' ? 'Perangkat WhatsApp terhubung' : 'Connected WhatsApp devices'}
+                            {stats.activeDevices === 0
+                              ? (lang === 'id' ? 'Belum ada nomor terhubung' : 'No active number connected')
+                              : (lang === 'id' ? 'Perangkat WhatsApp terhubung' : 'Connected WhatsApp devices')}
                           </p>
                         </div>
-                        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-accent/80 to-accent text-white shadow-md shadow-accent/10 dark:shadow-none transition-all duration-300 group-hover:scale-110">
+                        <div className={`flex h-11 w-11 items-center justify-center rounded-xl text-white shadow-xs ${
+                          stats.activeDevices === 0
+                            ? 'bg-gradient-to-br from-amber-400 to-amber-600 shadow-amber-100 dark:shadow-none'
+                            : 'bg-gradient-to-br from-accent/80 to-accent shadow-accent/10 dark:shadow-none'
+                        }`}>
                           <Smartphone size={22} />
                         </div>
                       </div>
-                      <div className="mt-4 flex items-center gap-1 text-[11px] font-bold text-accent transition-all duration-200 group-hover:text-accent/80">
-                        <span>{lang === 'id' ? 'Lihat Perangkat' : 'View Devices'}</span>
-                        <ArrowRight size={11} className="transition-transform group-hover:translate-x-1" />
+                      <div className="mt-4 flex items-center gap-1 text-[11px] font-bold text-accent transition-colors group-hover:text-accent/80">
+                        <span>{stats.activeDevices === 0 ? (lang === 'id' ? 'Hubungkan Sekarang' : 'Connect Now') : (lang === 'id' ? 'Lihat Perangkat' : 'View Devices')}</span>
+                        <ArrowRight size={11} />
                       </div>
                     </Link>
 
                     <Link
                       href="/contacts"
-                      className="group relative overflow-hidden rounded-xl border border-line bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md hover:border-accent/40"
+                      className="group relative overflow-hidden rounded-xl border border-line bg-white p-5 shadow-xs transition-colors hover:border-accent/40"
                     >
                       <div className="absolute top-0 left-0 w-full h-[4px] bg-gradient-to-r from-teal-400 to-teal-500" />
                       <div className="flex items-start justify-between gap-3">
                         <div>
-                          <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400">
-                            {lang === 'id' ? 'Total Kontak' : 'Total Contacts'}
-                          </p>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400">
+                              {lang === 'id' ? 'Total Kontak' : 'Total Contacts'}
+                            </p>
+                            <span className="rounded bg-teal-50 px-1.5 py-0.5 text-[9px] font-bold text-teal-700 border border-teal-200">
+                              CRM Sync
+                            </span>
+                          </div>
                           <p className="mt-2 text-3xl font-extrabold tracking-tight text-ink">{stats.totalContacts}</p>
                           <p className="mt-1.5 text-xs font-semibold text-ink/60">
                             {lang === 'id' ? 'Kontak terdaftar di CRM' : 'Registered CRM contacts'}
                           </p>
                         </div>
-                        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-teal-400 to-teal-600 text-white shadow-md shadow-teal-100 dark:shadow-none transition-all duration-300 group-hover:scale-110">
+                        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-teal-400 to-teal-600 text-white shadow-xs">
                           <Users size={22} />
                         </div>
                       </div>
-                      <div className="mt-4 flex items-center gap-1 text-[11px] font-bold text-accent transition-all duration-200 group-hover:text-accent/80">
+                      <div className="mt-4 flex items-center gap-1 text-[11px] font-bold text-accent transition-colors group-hover:text-accent/80">
                         <span>{lang === 'id' ? 'Lihat Kontak' : 'View Contacts'}</span>
-                        <ArrowRight size={11} className="transition-transform group-hover:translate-x-1" />
+                        <ArrowRight size={11} />
                       </div>
                     </Link>
 
                     <Link
                       href="/inbox"
-                      className="group relative overflow-hidden rounded-xl border border-line bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md hover:border-sky-500/40"
+                      className="group relative overflow-hidden rounded-xl border border-line bg-white p-5 shadow-xs transition-colors hover:border-sky-500/40"
                     >
                       <div className="absolute top-0 left-0 w-full h-[4px] bg-gradient-to-r from-sky-400 to-sky-500" />
                       <div className="flex items-start justify-between gap-3">
                         <div>
-                          <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400">
-                            {lang === 'id' ? 'Pesan Hari Ini' : 'Messages Today'}
-                          </p>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400">
+                              {lang === 'id' ? 'Pesan Hari Ini' : 'Messages Today'}
+                            </p>
+                            <span className="rounded bg-sky-50 px-1.5 py-0.5 text-[9px] font-bold text-sky-700 border border-sky-200">
+                              Trafik 24 Jam
+                            </span>
+                          </div>
                           <p className="mt-2 text-3xl font-extrabold tracking-tight text-ink">{stats.todayMessages}</p>
                           <p className="mt-1.5 text-xs font-semibold text-ink/60">
                             {lang === 'id' ? 'Volume lalu lintas pesan' : 'Message traffic volume'}
                           </p>
                         </div>
-                        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-sky-400 to-sky-600 text-white shadow-md shadow-sky-100 dark:shadow-none transition-all duration-300 group-hover:scale-110">
+                        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-sky-400 to-sky-600 text-white shadow-xs">
                           <MessageSquare size={22} />
                         </div>
                       </div>
-                      <div className="mt-4 flex items-center gap-1 text-[11px] font-bold text-accent transition-all duration-200 group-hover:text-accent/80">
+                      <div className="mt-4 flex items-center gap-1 text-[11px] font-bold text-accent transition-colors group-hover:text-accent/80">
                         <span>{lang === 'id' ? 'Buka Inbox' : 'Open Inbox'}</span>
-                        <ArrowRight size={11} className="transition-transform group-hover:translate-x-1" />
+                        <ArrowRight size={11} />
                       </div>
                     </Link>
 
                     <Link
                       href="/campaigns"
-                      className="group relative overflow-hidden rounded-xl border border-line bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md hover:border-purple-500/40"
+                      className="group relative overflow-hidden rounded-xl border border-line bg-white p-5 shadow-xs transition-colors hover:border-purple-500/40"
                     >
                       <div className="absolute top-0 left-0 w-full h-[4px] bg-gradient-to-r from-purple-400 to-purple-500" />
                       <div className="flex items-start justify-between gap-3">
                         <div>
-                          <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400">
-                            {lang === 'id' ? 'Campaign Aktif' : 'Active Campaigns'}
-                          </p>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400">
+                              {lang === 'id' ? 'Campaign Aktif' : 'Active Campaigns'}
+                            </p>
+                            <span className="rounded bg-purple-50 px-1.5 py-0.5 text-[9px] font-bold text-purple-700 border border-purple-200">
+                              Antrean Blast
+                            </span>
+                          </div>
                           <p className="mt-2 text-3xl font-extrabold tracking-tight text-ink">{stats.runningCampaigns}</p>
                           <p className="mt-1.5 text-xs font-semibold text-ink/60">
                             {lang === 'id' ? 'Kampanye blast berjalan' : 'Running blast campaigns'}
                           </p>
                         </div>
-                        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-purple-400 to-purple-600 text-white shadow-md shadow-purple-100 dark:shadow-none transition-all duration-300 group-hover:scale-110">
+                        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-purple-400 to-purple-600 text-white shadow-xs">
                           <Send size={22} />
                         </div>
                       </div>
-                      <div className="mt-4 flex items-center gap-1 text-[11px] font-bold text-accent transition-all duration-200 group-hover:text-accent/80">
+                      <div className="mt-4 flex items-center gap-1 text-[11px] font-bold text-accent transition-colors group-hover:text-accent/80">
                         <span>{lang === 'id' ? 'Lihat Kampanye' : 'View Campaigns'}</span>
-                        <ArrowRight size={11} className="transition-transform group-hover:translate-x-1" />
+                        <ArrowRight size={11} />
                       </div>
                     </Link>
                   </section>
@@ -378,7 +440,7 @@ export default function DashboardPage() {
                   <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                     <Link
                       href="/contacts"
-                      className="group relative overflow-hidden rounded-xl border border-line bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md hover:border-accent/40"
+                      className="group relative overflow-hidden rounded-xl border border-line bg-white p-5 shadow-xs transition-colors hover:border-accent/40"
                     >
                       <div className="absolute top-0 left-0 w-full h-[4px] bg-gradient-to-r from-accent/80 to-accent" />
                       <div className="flex items-start justify-between gap-3">
@@ -391,19 +453,19 @@ export default function DashboardPage() {
                             {lang === 'id' ? 'Jumlah basis data kontak' : 'Total contact databases'}
                           </p>
                         </div>
-                        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-accent/80 to-accent text-white shadow-md shadow-accent/10 dark:shadow-none transition-all duration-300 group-hover:scale-110">
+                        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-accent/80 to-accent text-white shadow-xs">
                           <Users size={22} />
                         </div>
                       </div>
-                      <div className="mt-4 flex items-center gap-1 text-[11px] font-bold text-accent transition-all duration-200 group-hover:text-accent/80">
+                      <div className="mt-4 flex items-center gap-1 text-[11px] font-bold text-accent transition-colors group-hover:text-accent/80">
                         <span>{lang === 'id' ? 'Lihat CRM' : 'View CRM'}</span>
-                        <ArrowRight size={11} className="transition-transform group-hover:translate-x-1" />
+                        <ArrowRight size={11} />
                       </div>
                     </Link>
 
                     <Link
                       href="/templates"
-                      className="group relative overflow-hidden rounded-xl border border-line bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md hover:border-amber-500/40"
+                      className="group relative overflow-hidden rounded-xl border border-line bg-white p-5 shadow-xs transition-colors hover:border-amber-500/40"
                     >
                       <div className="absolute top-0 left-0 w-full h-[4px] bg-gradient-to-r from-amber-400 to-amber-500" />
                       <div className="flex items-start justify-between gap-3">
@@ -416,19 +478,19 @@ export default function DashboardPage() {
                             {lang === 'id' ? 'Template pesan yang siap pakai' : 'Ready-to-use message templates'}
                           </p>
                         </div>
-                        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 text-white shadow-md shadow-amber-100 dark:shadow-none transition-all duration-300 group-hover:scale-110">
+                        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 text-white shadow-xs">
                           <Award size={22} />
                         </div>
                       </div>
-                      <div className="mt-4 flex items-center gap-1 text-[11px] font-bold text-accent transition-all duration-200 group-hover:text-accent/80">
+                      <div className="mt-4 flex items-center gap-1 text-[11px] font-bold text-accent transition-colors group-hover:text-accent/80">
                         <span>{lang === 'id' ? 'Lihat Template' : 'View Templates'}</span>
-                        <ArrowRight size={11} className="transition-transform group-hover:translate-x-1" />
+                        <ArrowRight size={11} />
                       </div>
                     </Link>
 
                     <Link
                       href="/campaigns"
-                      className="group relative overflow-hidden rounded-xl border border-line bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md hover:border-purple-500/40"
+                      className="group relative overflow-hidden rounded-xl border border-line bg-white p-5 shadow-xs transition-colors hover:border-purple-500/40"
                     >
                       <div className="absolute top-0 left-0 w-full h-[4px] bg-gradient-to-r from-purple-400 to-purple-500" />
                       <div className="flex items-start justify-between gap-3">
@@ -441,13 +503,13 @@ export default function DashboardPage() {
                             {lang === 'id' ? 'Jumlah kiriman pesan manual' : 'Messages sent manually'}
                           </p>
                         </div>
-                        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-purple-400 to-purple-600 text-white shadow-md shadow-purple-100 dark:shadow-none transition-all duration-300 group-hover:scale-110">
+                        <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-purple-400 to-purple-600 text-white shadow-xs">
                           <Send size={22} />
                         </div>
                       </div>
-                      <div className="mt-4 flex items-center gap-1 text-[11px] font-bold text-accent transition-all duration-200 group-hover:text-accent/80">
+                      <div className="mt-4 flex items-center gap-1 text-[11px] font-bold text-accent transition-colors group-hover:text-accent/80">
                         <span>{lang === 'id' ? 'Lihat Kampanye' : 'View Campaigns'}</span>
-                        <ArrowRight size={11} className="transition-transform group-hover:translate-x-1" />
+                        <ArrowRight size={11} />
                       </div>
                     </Link>
                   </section>
@@ -866,10 +928,10 @@ export default function DashboardPage() {
                         { label: 'Shared Inbox CS', desc: lang === 'id' ? 'Kotak masuk bersama tim CS Agen' : 'Shared inbox for CS agent team', icon: MessageSquare, status: lang === 'id' ? 'Selesai' : 'Completed' },
                         { label: 'Team Activity Overview HRD', desc: lang === 'id' ? 'Pemantauan aktivitas dan performa tim' : 'Team performance & activity monitoring', icon: Activity, status: lang === 'id' ? 'Selesai' : 'Completed' }
                       ].map((item) => (
-                        <div key={item.label} className="group relative overflow-hidden rounded-xl border border-line bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md hover:border-accent/45">
+                        <div key={item.label} className="group relative overflow-hidden rounded-xl border border-line bg-white p-5 shadow-xs transition-colors hover:border-accent/45">
                           <div className="absolute top-0 left-0 w-full h-[4px] bg-gradient-to-r from-accent/80 to-accent" />
                           <div className="flex items-start justify-between gap-3 mb-4">
-                            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-accent/80 to-accent text-white shadow-md shadow-accent/15 dark:shadow-none transition-all duration-300 group-hover:scale-110">
+                            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-accent/80 to-accent text-white shadow-xs">
                               <item.icon size={22} />
                             </div>
                             <span className="rounded-full bg-accent/10 text-accent font-bold px-2.5 py-0.5 text-[9px] uppercase tracking-wider">

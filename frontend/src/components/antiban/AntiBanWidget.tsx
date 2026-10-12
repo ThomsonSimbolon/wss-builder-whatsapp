@@ -110,15 +110,15 @@ export function AntiBanWidget() {
 
       {/* Summary Stats */}
       <div className="grid grid-cols-3 gap-3 mb-5">
-        <div className="flex flex-col items-center rounded-xl border border-accent/20 dark:border-accent/40 bg-accent/5 p-2.5 transition-all duration-200 hover:scale-[1.02] shadow-xs">
+        <div className="flex flex-col items-center rounded-xl border border-accent/20 dark:border-accent/40 bg-accent/5 p-2.5 transition-colors shadow-2xs">
           <span className="text-2xl font-black text-accent">{overview.safe_devices}</span>
           <span className="text-[10px] font-bold text-accent uppercase tracking-wider mt-0.5">Aman</span>
         </div>
-        <div className="flex flex-col items-center rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/60 dark:bg-amber-950/15 p-2.5 transition-all duration-200 hover:scale-[1.02] shadow-xs">
+        <div className="flex flex-col items-center rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/60 dark:bg-amber-950/15 p-2.5 transition-colors shadow-2xs">
           <span className="text-2xl font-black text-amber-600 dark:text-amber-400">{overview.warning_devices}</span>
           <span className="text-[10px] font-bold text-amber-700 dark:text-amber-500 uppercase tracking-wider mt-0.5">Siaga</span>
         </div>
-        <div className="flex flex-col items-center rounded-xl border border-red-200 dark:border-red-800 bg-red-50/60 dark:bg-red-950/15 p-2.5 transition-all duration-200 hover:scale-[1.02] shadow-xs">
+        <div className="flex flex-col items-center rounded-xl border border-red-200 dark:border-red-800 bg-red-50/60 dark:bg-red-950/15 p-2.5 transition-colors shadow-2xs">
           <span className="text-2xl font-black text-red-600 dark:text-red-400">{overview.critical_devices}</span>
           <span className="text-[10px] font-bold text-red-700 dark:text-red-500 uppercase tracking-wider mt-0.5">Kritis</span>
         </div>
