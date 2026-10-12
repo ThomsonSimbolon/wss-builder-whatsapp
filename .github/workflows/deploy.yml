@@ -11,12 +11,42 @@ jobs:
     name: Continuous Deployment
 
     steps:
-      - name: Deploy to VPS via SSH
+      # Jalankan step ini jika menggunakan SSH Key
+      - name: Deploy to VPS via SSH Key
+        if: "${{ secrets.VPS_SSH_KEY != '' }}"
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USERNAME }}
           key: ${{ secrets.VPS_SSH_KEY }}
+          port: ${{ secrets.VPS_PORT || 22 }}
+          script: |
+            set -e
+            echo "🚀 Starting automated deployment..."
+            cd /var/www/wss-builder
+
+            # 1. Tarik perubahan kode terbaru
+            git pull origin main
+
+            # 2. Build ulang container aplikasi saja (Frontend & Backend)
+            # Tanpa me-restart MySQL dan Redis agar koneksi & session WA tetap aman
+            docker compose build frontend app
+
+            # 3. Jalankan container baru
+            docker compose up -d --no-deps frontend app
+
+            # 4. Bersihkan docker image lama yang tidak terpakai
+            docker image prune -f
+
+            echo "✅ Deployment succeeded!"
+
+      # Jalankan step ini jika menggunakan SSH Password
+      - name: Deploy to VPS via SSH Password
+        if: "${{ secrets.VPS_SSH_KEY == '' && secrets.VPS_PASSWORD != '' }}"
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USERNAME }}
           password: ${{ secrets.VPS_PASSWORD }}
           port: ${{ secrets.VPS_PORT || 22 }}
           script: |
