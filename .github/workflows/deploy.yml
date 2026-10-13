@@ -12,7 +12,7 @@ jobs:
     name: Continuous Deployment
 
     steps:
-      # Step 1: Validasi secrets sebelum menjalankan SSH
+      # Step 1: Validasi secrets
       - name: Validate Deployment Secrets
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
@@ -30,99 +30,81 @@ jobs:
           fi
           echo "✅ Deployment secrets validated."
 
-      # Step 2A: Jalankan jika menggunakan SSH Key
-      - name: Deploy to VPS via SSH Key
+      # Step 2: Eksekusi Deploy via Native OpenSSH
+      - name: Execute Deployment on VPS
         env:
-          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
-        if: env.VPS_SSH_KEY != ''
-        uses: appleboy/ssh-action@v1.0.3
-        with:
-          host: ${{ secrets.VPS_HOST }}
-          username: ${{ secrets.VPS_USERNAME }}
-          key: ${{ secrets.VPS_SSH_KEY }}
-          port: ${{ secrets.VPS_PORT || 22 }}
-          timeout: 60s
-          command_timeout: 20m
-          script: |
-            set -e
-            echo "🚀 Starting automated deployment (SSH Key)..."
-
-            # Deteksi direktori project
-            if [ -d "/var/www/wss-builder" ]; then
-              cd /var/www/wss-builder
-            elif [ -d "/opt/wss-builder" ]; then
-              cd /opt/wss-builder
-            else
-              echo "❌ Error: Folder project tidak ditemukan di /var/www/wss-builder maupun /opt/wss-builder!"
-              exit 1
-            fi
-
-            # Mencegah error git dubious ownership
-            git config --global --add safe.directory "$(pwd)"
-
-            # 1. Tarik perubahan kode terbaru
-            echo "📦 Pulling latest changes from Git..."
-            git pull origin main
-
-            # 2. Build ulang container aplikasi saja (Frontend & Backend)
-            # Tanpa me-restart MySQL dan Redis agar koneksi & session WA tetap aman
-            echo "🔨 Building application containers..."
-            docker compose build frontend app
-
-            # 3. Jalankan container baru
-            echo "🚀 Starting updated containers..."
-            docker compose up -d --no-deps frontend app
-
-            # 4. Bersihkan docker image lama yang tidak terpakai
-            docker image prune -f
-
-            echo "✅ Deployment succeeded!"
-
-      # Step 2B: Jalankan jika menggunakan SSH Password (fallback)
-      - name: Deploy to VPS via SSH Password
-        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USERNAME: ${{ secrets.VPS_USERNAME }}
+          VPS_PORT: ${{ secrets.VPS_PORT || 22 }}
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           VPS_PASSWORD: ${{ secrets.VPS_PASSWORD }}
-        if: env.VPS_SSH_KEY == '' && env.VPS_PASSWORD != ''
-        uses: appleboy/ssh-action@v1.0.3
-        with:
-          host: ${{ secrets.VPS_HOST }}
-          username: ${{ secrets.VPS_USERNAME }}
-          password: ${{ secrets.VPS_PASSWORD }}
-          port: ${{ secrets.VPS_PORT || 22 }}
-          timeout: 60s
-          command_timeout: 20m
-          script: |
-            set -e
-            echo "🚀 Starting automated deployment (SSH Password)..."
+        run: |
+          set -e
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
 
-            # Deteksi direktori project
-            if [ -d "/var/www/wss-builder" ]; then
-              cd /var/www/wss-builder
-            elif [ -d "/opt/wss-builder" ]; then
-              cd /opt/wss-builder
+          # Siapkan script deployment
+          cat << 'DEPLOY_SCRIPT' > /tmp/deploy.sh
+          set -e
+          echo "🚀 Connected to VPS successfully! Starting deployment..."
+
+          # Deteksi direktori project
+          if [ -d "/var/www/wss-builder" ]; then
+            cd /var/www/wss-builder
+          elif [ -d "/opt/wss-builder" ]; then
+            cd /opt/wss-builder
+          else
+            echo "❌ Error: Folder project tidak ditemukan di /var/www/wss-builder maupun /opt/wss-builder!"
+            exit 1
+          fi
+
+          # Hindari git dubious ownership
+          git config --global --add safe.directory "$(pwd)"
+
+          echo "📦 Pulling latest changes from Git..."
+          git pull origin main
+
+          echo "🔨 Building application containers..."
+          docker compose build frontend app
+
+          echo "🚀 Starting updated containers..."
+          docker compose up -d --no-deps frontend app
+
+          docker image prune -f
+          echo "✅ Deployment succeeded!"
+          DEPLOY_SCRIPT
+
+          # Eksekusi dengan SSH Key jika tersedia
+          if [ -n "$VPS_SSH_KEY" ]; then
+            echo "🔑 Autentikasi dengan SSH Key..."
+            KEY_FILE=~/.ssh/deploy_key
+
+            # Cek format: teks mentah (mengandung BEGIN) atau base64
+            if echo "$VPS_SSH_KEY" | grep -q "BEGIN"; then
+              printf "%s\n" "$VPS_SSH_KEY" | tr -d '\r' > "$KEY_FILE"
             else
-              echo "❌ Error: Folder project tidak ditemukan di /var/www/wss-builder maupun /opt/wss-builder!"
-              exit 1
+              echo "$VPS_SSH_KEY" | tr -d '\r\n ' | base64 -d > "$KEY_FILE"
             fi
 
-            # Mencegah error git dubious ownership
-            git config --global --add safe.directory "$(pwd)"
+            printf "\n" >> "$KEY_FILE"
+            chmod 600 "$KEY_FILE"
 
-            # 1. Tarik perubahan kode terbaru
-            echo "📦 Pulling latest changes from Git..."
-            git pull origin main
+            ssh -o StrictHostKeyChecking=no \
+                -o ConnectTimeout=30 \
+                -o ServerAliveInterval=60 \
+                -o ServerAliveCountMax=10 \
+                -p "$VPS_PORT" \
+                -i "$KEY_FILE" \
+                "$VPS_USERNAME@$VPS_HOST" 'bash -s' < /tmp/deploy.sh
 
-            # 2. Build ulang container aplikasi saja (Frontend & Backend)
-            # Tanpa me-restart MySQL dan Redis agar koneksi & session WA tetap aman
-            echo "🔨 Building application containers..."
-            docker compose build frontend app
-
-            # 3. Jalankan container baru
-            echo "🚀 Starting updated containers..."
-            docker compose up -d --no-deps frontend app
-
-            # 4. Bersihkan docker image lama yang tidak terpakai
-            docker image prune -f
-
-            echo "✅ Deployment succeeded!"
+          # Eksekusi dengan Password jika SSH Key tidak disetel
+          elif [ -n "$VPS_PASSWORD" ]; then
+            echo "🔒 Autentikasi dengan Password..."
+            sudo apt-get update -qq && sudo apt-get install -y -qq sshpass
+            sshpass -p "$VPS_PASSWORD" ssh -o StrictHostKeyChecking=no \
+                -o ConnectTimeout=30 \
+                -o ServerAliveInterval=60 \
+                -o ServerAliveCountMax=10 \
+                -p "$VPS_PORT" \
+                "$VPS_USERNAME@$VPS_HOST" 'bash -s' < /tmp/deploy.sh
+          fi
