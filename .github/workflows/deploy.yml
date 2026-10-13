@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:
 
 jobs:
   deploy:
@@ -11,28 +12,65 @@ jobs:
     name: Continuous Deployment
 
     steps:
-      # Jalankan step ini jika menggunakan SSH Key
+      # Step 1: Validasi secrets sebelum menjalankan SSH
+      - name: Validate Deployment Secrets
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USERNAME: ${{ secrets.VPS_USERNAME }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_PASSWORD: ${{ secrets.VPS_PASSWORD }}
+        run: |
+          if [ -z "$VPS_HOST" ] || [ -z "$VPS_USERNAME" ]; then
+            echo "::error::Secret VPS_HOST atau VPS_USERNAME belum disetel di GitHub Secrets!"
+            exit 1
+          fi
+          if [ -z "$VPS_SSH_KEY" ] && [ -z "$VPS_PASSWORD" ]; then
+            echo "::error::Salah satu dari VPS_SSH_KEY atau VPS_PASSWORD harus disetel di GitHub Secrets!"
+            exit 1
+          fi
+          echo "✅ Deployment secrets validated."
+
+      # Step 2A: Jalankan jika menggunakan SSH Key
       - name: Deploy to VPS via SSH Key
-        if: "${{ secrets.VPS_SSH_KEY != '' }}"
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        if: env.VPS_SSH_KEY != ''
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USERNAME }}
           key: ${{ secrets.VPS_SSH_KEY }}
           port: ${{ secrets.VPS_PORT || 22 }}
+          timeout: 60s
+          command_timeout: 20m
           script: |
             set -e
-            echo "🚀 Starting automated deployment..."
-            cd /var/www/wss-builder
+            echo "🚀 Starting automated deployment (SSH Key)..."
+
+            # Deteksi direktori project
+            if [ -d "/var/www/wss-builder" ]; then
+              cd /var/www/wss-builder
+            elif [ -d "/opt/wss-builder" ]; then
+              cd /opt/wss-builder
+            else
+              echo "❌ Error: Folder project tidak ditemukan di /var/www/wss-builder maupun /opt/wss-builder!"
+              exit 1
+            fi
+
+            # Mencegah error git dubious ownership
+            git config --global --add safe.directory "$(pwd)"
 
             # 1. Tarik perubahan kode terbaru
+            echo "📦 Pulling latest changes from Git..."
             git pull origin main
 
             # 2. Build ulang container aplikasi saja (Frontend & Backend)
             # Tanpa me-restart MySQL dan Redis agar koneksi & session WA tetap aman
+            echo "🔨 Building application containers..."
             docker compose build frontend app
 
             # 3. Jalankan container baru
+            echo "🚀 Starting updated containers..."
             docker compose up -d --no-deps frontend app
 
             # 4. Bersihkan docker image lama yang tidak terpakai
@@ -40,28 +78,48 @@ jobs:
 
             echo "✅ Deployment succeeded!"
 
-      # Jalankan step ini jika menggunakan SSH Password
+      # Step 2B: Jalankan jika menggunakan SSH Password (fallback)
       - name: Deploy to VPS via SSH Password
-        if: "${{ secrets.VPS_SSH_KEY == '' && secrets.VPS_PASSWORD != '' }}"
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_PASSWORD: ${{ secrets.VPS_PASSWORD }}
+        if: env.VPS_SSH_KEY == '' && env.VPS_PASSWORD != ''
         uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USERNAME }}
           password: ${{ secrets.VPS_PASSWORD }}
           port: ${{ secrets.VPS_PORT || 22 }}
+          timeout: 60s
+          command_timeout: 20m
           script: |
             set -e
-            echo "🚀 Starting automated deployment..."
-            cd /var/www/wss-builder
+            echo "🚀 Starting automated deployment (SSH Password)..."
+
+            # Deteksi direktori project
+            if [ -d "/var/www/wss-builder" ]; then
+              cd /var/www/wss-builder
+            elif [ -d "/opt/wss-builder" ]; then
+              cd /opt/wss-builder
+            else
+              echo "❌ Error: Folder project tidak ditemukan di /var/www/wss-builder maupun /opt/wss-builder!"
+              exit 1
+            fi
+
+            # Mencegah error git dubious ownership
+            git config --global --add safe.directory "$(pwd)"
 
             # 1. Tarik perubahan kode terbaru
+            echo "📦 Pulling latest changes from Git..."
             git pull origin main
 
             # 2. Build ulang container aplikasi saja (Frontend & Backend)
             # Tanpa me-restart MySQL dan Redis agar koneksi & session WA tetap aman
+            echo "🔨 Building application containers..."
             docker compose build frontend app
 
             # 3. Jalankan container baru
+            echo "🚀 Starting updated containers..."
             docker compose up -d --no-deps frontend app
 
             # 4. Bersihkan docker image lama yang tidak terpakai

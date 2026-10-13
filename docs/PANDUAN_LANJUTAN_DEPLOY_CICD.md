@@ -170,3 +170,35 @@ docker compose logs -f frontend
 # Restart tanpa hapus database & sesi WA
 docker compose restart app frontend
 ```
+
+---
+
+## 6. Troubleshooting CI/CD & Tips Server VPS
+
+### A. Jika Build Frontend Gagal dengan Pesan "Killed" / Exit Code 137 (Kurang RAM)
+Next.js build (`npm run build`) membutuhkan RAM cukup besar. Jika VPS Biznet Anda memiliki RAM 2GB, aktifkan Swap Memory (2GB - 4GB) di VPS agar build tidak terhenti oleh Out-Of-Memory (OOM):
+
+```bash
+# Cek apakah swap sudah aktif
+free -m
+
+# Jika swap masih 0 MB, buat swap 2 GB:
+sudo fallocate -l 2G /swapfile
+sudo chmod 600 /swapfile
+sudo mkswap /swapfile
+sudo swapon /swapfile
+
+# Jadikan swap permanen setelah reboot
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+```
+
+### B. Menjalankan CI/CD Secara Manual (On-Demand)
+Selain otomatis berjalan saat `git push origin main`, Anda juga dapat memicu deploy manual kapan saja:
+1. Buka repository di browser ➔ Masuk ke tab **Actions**.
+2. Pilih workflow **Deploy to VPS Biznet** di sisi kiri.
+3. Klik tombol **Run workflow** ➔ Pilih branch `main` ➔ Klik **Run workflow**.
+
+### C. Memeriksa Log Deploy Jika Gagal
+1. Klik run workflow yang berwarna merah di tab **Actions**.
+2. Klik job **Continuous Deployment**.
+3. Buka step yang gagal untuk melihat baris error detailnya.
