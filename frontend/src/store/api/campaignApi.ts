@@ -6,7 +6,11 @@ export type Campaign = {
   deviceId: number;
   templateId?: number;
   content: string;
-  status: 'draft' | 'scheduled' | 'running' | 'paused' | 'completed' | 'failed';
+  status: 'draft' | 'pending_approval' | 'approved' | 'rejected' | 'scheduled' | 'running' | 'paused' | 'completed' | 'failed';
+  approvalStatus?: 'draft' | 'pending' | 'approved' | 'rejected';
+  approvedById?: number;
+  approvedAt?: string;
+  rejectionReason?: string;
   scheduledAt?: string;
   total: number;
   sent: number;
@@ -53,6 +57,18 @@ export const campaignApi = baseApi.injectEndpoints({
       query: (body) => ({ url: '/api/campaigns', method: 'POST', body }),
       invalidatesTags: ['Campaign'],
     }),
+    submitApproval: builder.mutation<ApiResponse<Campaign>, number>({
+      query: (id) => ({ url: `/api/campaigns/${id}/submit-approval`, method: 'POST' }),
+      invalidatesTags: (result, error, id) => ['Campaign', { type: 'Campaign', id }],
+    }),
+    approveCampaign: builder.mutation<ApiResponse<Campaign>, number>({
+      query: (id) => ({ url: `/api/campaigns/${id}/approve`, method: 'POST' }),
+      invalidatesTags: (result, error, id) => ['Campaign', { type: 'Campaign', id }],
+    }),
+    rejectCampaign: builder.mutation<ApiResponse<Campaign>, { id: number; reason: string }>({
+      query: ({ id, reason }) => ({ url: `/api/campaigns/${id}/reject`, method: 'POST', body: { reason } }),
+      invalidatesTags: (result, error, { id }) => ['Campaign', { type: 'Campaign', id }],
+    }),
     startCampaign: builder.mutation<ApiResponse<Campaign>, number>({
       query: (id) => ({ url: `/api/campaigns/${id}/start`, method: 'POST' }),
       invalidatesTags: (result, error, id) => ['Campaign', { type: 'Campaign', id }],
@@ -76,6 +92,9 @@ export const {
   useGetCampaignsQuery,
   useGetCampaignQuery,
   useCreateCampaignMutation,
+  useSubmitApprovalMutation,
+  useApproveCampaignMutation,
+  useRejectCampaignMutation,
   useStartCampaignMutation,
   usePauseCampaignMutation,
   useResumeCampaignMutation,

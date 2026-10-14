@@ -3,17 +3,26 @@ package ai
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/wss-builder/backend/internal/inbox"
 )
+
+// InboxMessageProvider represents the subset of inbox repository needed to fetch chat history.
+type InboxMessageProvider interface {
+	GetRecentMessages(conversationID uint, limit int) ([]inbox.Message, error)
+}
 
 // Service handles business logic for AI features
 type Service struct {
-	repo   *Repository
-	client *GeminiClient
-	config *Config
+	repo      *Repository
+	client    *GeminiClient
+	config    *Config
+	inboxRepo InboxMessageProvider
 }
 
 // NewService creates a new AI service
@@ -23,6 +32,11 @@ func NewService(repo *Repository, client *GeminiClient, config *Config) *Service
 		client: client,
 		config: config,
 	}
+}
+
+// SetInboxRepo wires the inbox repository into AI service for chat summarization & smart replies.
+func (s *Service) SetInboxRepo(inboxRepo InboxMessageProvider) {
+	s.inboxRepo = inboxRepo
 }
 
 // ============================================
@@ -509,4 +523,347 @@ func getErrorCode(err error) string {
 func estimateTokens(text string) int {
 	// Rough estimation: ~4 characters per token
 	return len(text) / 4
+}
+
+func cleanJSONResponse(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if strings.HasPrefix(trimmed, "```json") {
+		trimmed = strings.TrimPrefix(trimmed, "```json")
+	} else if strings.HasPrefix(trimmed, "```") {
+		trimmed = strings.TrimPrefix(trimmed, "```")
+	}
+	if strings.HasSuffix(trimmed, "```") {
+		trimmed = strings.TrimSuffix(trimmed, "```")
+	}
+	return strings.TrimSpace(trimmed)
+}
+
+// ============================================
+// AI Chat Summarizer (Fase P3)
+// ============================================
+
+// SummarizeChat analyzes conversation history and returns a structured briefing for CS agents.
+func (s *Service) SummarizeChat(ctx context.Context, userID uint, req *ChatSummarizeRequest) (*ChatSummarizeResponse, error) {
+	if !s.config.FeatureSummarizer {
+		return nil, ErrFeatureDisabled
+	}
+
+	// Quota check
+	quota, err := s.repo.GetUserQuota(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get user quota: %w", err)
+	}
+	if !quota.IsEnabled {
+		return nil, ErrQuotaDisabled
+	}
+	if quota.IsExhausted() && quota.IsResetDue() {
+		if err := s.repo.ResetQuota(ctx, userID); err != nil {
+			return nil, fmt.Errorf("failed to reset quota: %w", err)
+		}
+		quota, _ = s.repo.GetUserQuota(ctx, userID)
+	}
+	if quota.IsExhausted() {
+		return nil, ErrQuotaExceeded.WithDetails(map[string]interface{}{
+			"quota_limit": quota.MonthlyLimit,
+			"quota_used":  quota.MonthlyUsed,
+			"reset_at":    quota.ResetAt.Format(time.RFC3339),
+		})
+	}
+
+	// Rate limit check
+	allowed, remaining, resetIn, rateWindow, err := s.repo.CheckAndIncrementRateLimit(ctx, userID, s.config.RateLimitPerMinute)
+	if err != nil {
+		return nil, fmt.Errorf("failed to check rate limit: %w", err)
+	}
+	if !allowed {
+		return nil, ErrRateLimited.WithDetails(map[string]interface{}{
+			"limit":     s.config.RateLimitPerMinute,
+			"remaining": remaining,
+			"resets_in": resetIn,
+		})
+	}
+
+	// Prepare messages
+	messages := req.Messages
+	if len(messages) == 0 && req.ConversationID > 0 && s.inboxRepo != nil {
+		history, err := s.inboxRepo.GetRecentMessages(req.ConversationID, 30)
+		if err != nil {
+			s.repo.RollbackRateLimit(ctx, userID, rateWindow)
+			return nil, fmt.Errorf("failed to fetch conversation messages: %w", err)
+		}
+		for _, m := range history {
+			sender := "customer"
+			if m.IsInternalNote {
+				sender = "internal_note"
+			} else if m.Direction == "outbound" {
+				sender = "agent"
+			}
+			messages = append(messages, ChatMessageInput{
+				Sender: sender,
+				Text:   m.Body,
+				Time:   m.CreatedAt.Format("15:04"),
+			})
+		}
+	}
+
+	if len(messages) == 0 {
+		s.repo.RollbackRateLimit(ctx, userID, rateWindow)
+		return nil, errors.New("tidak ada pesan dalam percakapan untuk diringkas")
+	}
+
+	lang := req.Language
+	if lang == "" {
+		lang = "id"
+	}
+
+	prompt := s.buildSummarizePrompt(messages, lang)
+	geminiResp, err := s.client.GenerateTextWithConfig(ctx, prompt, &GeminiGenerationConfig{
+		Temperature:     0.2,
+		MaxOutputTokens: 1024,
+		JSONMode:        true,
+	})
+	if err != nil {
+		s.repo.LogUsage(ctx, userID, FeatureSummarizer, ActionSummarize, 0, false, getErrorCode(err), fmt.Sprintf("conv_%d", req.ConversationID))
+		s.repo.RollbackRateLimit(ctx, userID, rateWindow)
+		return nil, err
+	}
+
+	var res ChatSummarizeResponse
+	cleanJSON := cleanJSONResponse(geminiResp)
+	if err := json.Unmarshal([]byte(cleanJSON), &res); err != nil {
+		s.repo.LogUsage(ctx, userID, FeatureSummarizer, ActionSummarize, 0, false, "PARSE_ERROR", geminiResp)
+		s.repo.RollbackRateLimit(ctx, userID, rateWindow)
+		return nil, ErrInvalidContent.WithMessage("failed to parse AI summary response")
+	}
+
+	if err := s.repo.IncrementUsage(ctx, userID, FeatureSummarizer); err != nil {
+		s.repo.RollbackRateLimit(ctx, userID, rateWindow)
+		return nil, err
+	}
+
+	s.repo.LogUsage(ctx, userID, FeatureSummarizer, ActionSummarize, estimateTokens(geminiResp), true, "", fmt.Sprintf("conv_%d", req.ConversationID))
+	updatedQuota, _ := s.repo.GetUserQuota(ctx, userID)
+	res.QuotaRemaining = updatedQuota.Remaining()
+
+	return &res, nil
+}
+
+func (s *Service) buildSummarizePrompt(messages []ChatMessageInput, language string) string {
+	var sb strings.Builder
+	lang := "Bahasa Indonesia"
+	if language == "en" {
+		lang = "English"
+	}
+
+	sb.WriteString(fmt.Sprintf(`Anda adalah asisten AI Co-Pilot Customer Service profesional untuk WhatsApp Business.
+Tugas Anda adalah membaca dan menganalisis percakapan chat antara Pelanggan (Customer) dan Tim CS/Agen berikut, lalu menghasilkan ringkasan terstruktur dalam %s.
+
+Format output HARUS berupa JSON murni dengan schema persis seperti ini:
+{
+  "customer_intent": "Inti keluhan, pertanyaan, atau kebutuhan utama pelanggan dalam 1-2 kalimat jelas",
+  "context_summary": "Ringkasan situasi, latar belakang masalah, dan apa saja yang sudah dibahas/dicoba sebelumnya",
+  "action_points": [
+    "Tindakan konkret 1 yang harus segera dilakukan agen CS",
+    "Tindakan konkret 2"
+  ],
+  "key_topics": ["Topik1", "Topik2", "Topik3"],
+  "sentiment": "positive"
+}
+
+Pedoman penting:
+- "sentiment" harus salah satu dari: "positive", "neutral", "negative", "urgent" (gunakan "urgent" jika pelanggan marah atau komplain mendesak).
+- "action_points" maksimal 3 butir actionable dan jelas bagi CS berikutnya.
+- "customer_intent" langsung ke inti masalah tanpa berbelit-belit.
+
+Berikut adalah riwayat percakapan:
+`, lang))
+
+	for i, msg := range messages {
+		senderLabel := "Pelanggan"
+		if msg.Sender == "agent" {
+			senderLabel = "Agen CS"
+		} else if msg.Sender == "internal_note" {
+			senderLabel = "Catatan Internal Tim"
+		} else if msg.Sender == "system" {
+			senderLabel = "Sistem"
+		}
+		sb.WriteString(fmt.Sprintf("%d. [%s]: %s\n", i+1, senderLabel, msg.Text))
+	}
+
+	sb.WriteString("\nKembalikan HANYA JSON valid sesuai schema di atas tanpa markdown code fences.")
+	return sb.String()
+}
+
+// ============================================
+// AI Smart Reply Suggestions (Fase P3)
+// ============================================
+
+// GenerateSmartReplies suggests 3 ready-to-send context-aware customer service replies.
+func (s *Service) GenerateSmartReplies(ctx context.Context, userID uint, req *SmartReplyRequest) (*SmartReplyResponse, error) {
+	if !s.config.FeatureSmartReply {
+		return nil, ErrFeatureDisabled
+	}
+
+	// Quota check
+	quota, err := s.repo.GetUserQuota(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get user quota: %w", err)
+	}
+	if !quota.IsEnabled {
+		return nil, ErrQuotaDisabled
+	}
+	if quota.IsExhausted() && quota.IsResetDue() {
+		if err := s.repo.ResetQuota(ctx, userID); err != nil {
+			return nil, fmt.Errorf("failed to reset quota: %w", err)
+		}
+		quota, _ = s.repo.GetUserQuota(ctx, userID)
+	}
+	if quota.IsExhausted() {
+		return nil, ErrQuotaExceeded.WithDetails(map[string]interface{}{
+			"quota_limit": quota.MonthlyLimit,
+			"quota_used":  quota.MonthlyUsed,
+			"reset_at":    quota.ResetAt.Format(time.RFC3339),
+		})
+	}
+
+	// Rate limit check
+	allowed, remaining, resetIn, rateWindow, err := s.repo.CheckAndIncrementRateLimit(ctx, userID, s.config.RateLimitPerMinute)
+	if err != nil {
+		return nil, fmt.Errorf("failed to check rate limit: %w", err)
+	}
+	if !allowed {
+		return nil, ErrRateLimited.WithDetails(map[string]interface{}{
+			"limit":     s.config.RateLimitPerMinute,
+			"remaining": remaining,
+			"resets_in": resetIn,
+		})
+	}
+
+	// Prepare messages
+	messages := req.Messages
+	if len(messages) == 0 && req.ConversationID > 0 && s.inboxRepo != nil {
+		history, err := s.inboxRepo.GetRecentMessages(req.ConversationID, 15)
+		if err != nil {
+			s.repo.RollbackRateLimit(ctx, userID, rateWindow)
+			return nil, fmt.Errorf("failed to fetch conversation messages: %w", err)
+		}
+		for _, m := range history {
+			sender := "customer"
+			if m.IsInternalNote {
+				sender = "internal_note"
+			} else if m.Direction == "outbound" {
+				sender = "agent"
+			}
+			messages = append(messages, ChatMessageInput{
+				Sender: sender,
+				Text:   m.Body,
+				Time:   m.CreatedAt.Format("15:04"),
+			})
+		}
+	}
+
+	if len(messages) == 0 {
+		s.repo.RollbackRateLimit(ctx, userID, rateWindow)
+		return nil, errors.New("tidak ada pesan untuk membuat saran balasan")
+	}
+
+	tone := req.Tone
+	if tone == "" {
+		tone = "friendly"
+	}
+	lang := req.Language
+	if lang == "" {
+		lang = "id"
+	}
+
+	prompt := s.buildSmartReplyPrompt(messages, tone, lang)
+	geminiResp, err := s.client.GenerateTextWithConfig(ctx, prompt, &GeminiGenerationConfig{
+		Temperature:     0.5,
+		MaxOutputTokens: 800,
+		JSONMode:        true,
+	})
+	if err != nil {
+		s.repo.LogUsage(ctx, userID, FeatureSmartReply, ActionSuggest, 0, false, getErrorCode(err), fmt.Sprintf("conv_%d", req.ConversationID))
+		s.repo.RollbackRateLimit(ctx, userID, rateWindow)
+		return nil, err
+	}
+
+	var res SmartReplyResponse
+	cleanJSON := cleanJSONResponse(geminiResp)
+	if err := json.Unmarshal([]byte(cleanJSON), &res); err != nil {
+		s.repo.LogUsage(ctx, userID, FeatureSmartReply, ActionSuggest, 0, false, "PARSE_ERROR", geminiResp)
+		s.repo.RollbackRateLimit(ctx, userID, rateWindow)
+		return nil, ErrInvalidContent.WithMessage("failed to parse AI smart reply suggestions")
+	}
+
+	if err := s.repo.IncrementUsage(ctx, userID, FeatureSmartReply); err != nil {
+		s.repo.RollbackRateLimit(ctx, userID, rateWindow)
+		return nil, err
+	}
+
+	s.repo.LogUsage(ctx, userID, FeatureSmartReply, ActionSuggest, estimateTokens(geminiResp), true, "", fmt.Sprintf("conv_%d", req.ConversationID))
+	updatedQuota, _ := s.repo.GetUserQuota(ctx, userID)
+	res.QuotaRemaining = updatedQuota.Remaining()
+
+	return &res, nil
+}
+
+func (s *Service) buildSmartReplyPrompt(messages []ChatMessageInput, tone string, language string) string {
+	var sb strings.Builder
+	lang := "Bahasa Indonesia"
+	if language == "en" {
+		lang = "English"
+	}
+	toneDesc := "ramah, solutif, empatik, dan profesional khas CS WhatsApp Business"
+	if tone == "formal" {
+		toneDesc = "formal, santun, lugas, dan sangat profesional"
+	} else if tone == "concise" {
+		toneDesc = "singkat, padat, langsung menjawab poin pelanggan"
+	}
+
+	sb.WriteString(fmt.Sprintf(`Anda adalah asisten AI Co-Pilot untuk agen Customer Service WhatsApp Business.
+Tugas Anda adalah menganalisis pesan terakhir dari pelanggan dan riwayat percakapan sebelumnya, lalu membuat 3 rekomendasi balasan cerdas (Smart Reply Suggestions) yang siap dikirimkan dalam %s dengan gaya bicara %s.
+
+Format output HARUS berupa JSON murni dengan schema persis seperti ini:
+{
+  "suggestions": [
+    {
+      "label": "Judul singkat 2-4 kata (contoh: Konfirmasi Kendala / Berikan Estimasi / Tanyakan Detail)",
+      "text": "Kalimat balasan lengkap yang sopan dan siap dikirimkan ke pelanggan via WhatsApp",
+      "tone": "%s"
+    },
+    {
+      "label": "Judul opsi kedua",
+      "text": "Kalimat balasan opsi kedua",
+      "tone": "%s"
+    },
+    {
+      "label": "Judul opsi ketiga",
+      "text": "Kalimat balasan opsi ketiga",
+      "tone": "%s"
+    }
+  ]
+}
+
+Pedoman:
+1. Rekomendasi 1: Balasan langsung menjawab / mengkonfirmasi solusi atau informasi yang ditanyakan pelanggan.
+2. Rekomendasi 2: Balasan klarifikasi / menanyakan detail tambahan yang relevan dengan sopan.
+3. Rekomendasi 3: Balasan alternatif / alternatif penanganan ramah atau tindak lanjut.
+4. Gunakan bahasa yang natural, hangat, dan tidak terdengar seperti robot kaku.
+
+Berikut adalah riwayat percakapan:
+`, lang, toneDesc, tone, tone, tone))
+
+	for i, msg := range messages {
+		senderLabel := "Pelanggan"
+		if msg.Sender == "agent" {
+			senderLabel = "Agen CS"
+		} else if msg.Sender == "internal_note" {
+			senderLabel = "Catatan Internal"
+		}
+		sb.WriteString(fmt.Sprintf("%d. [%s]: %s\n", i+1, senderLabel, msg.Text))
+	}
+
+	sb.WriteString("\nKembalikan HANYA JSON valid sesuai schema di atas tanpa markdown code fences.")
+	return sb.String()
 }

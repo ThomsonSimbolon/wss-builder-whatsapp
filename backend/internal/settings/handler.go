@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/wss-builder/backend/pkg/middleware"
@@ -195,3 +196,77 @@ func (h *Handler) ListAuditLogs(c *gin.Context) {
 		Total:   total,
 	})
 }
+
+// ─── Business Hours Handlers ─────────────────────────────────────────────────
+
+// GetBusinessHours returns current business hours configuration.
+func (h *Handler) GetBusinessHours(c *gin.Context) {
+	bh, err := h.svc.GetBusinessHours()
+	if err != nil {
+		response.InternalError(c)
+		return
+	}
+	response.Success(c, bh)
+}
+
+// UpdateBusinessHours updates business hours schedule and auto-reply configuration.
+func (h *Handler) UpdateBusinessHours(c *gin.Context) {
+	var bh BusinessHourSetting
+	if err := c.ShouldBindJSON(&bh); err != nil {
+		response.ValidationError(c, validator.ExtractErrors(err))
+		return
+	}
+
+	if err := h.svc.UpdateBusinessHours(&bh); err != nil {
+		response.InternalError(c)
+		return
+	}
+
+	h.audit(c, "UPDATE_BUSINESS_HOURS", "Active: "+strconv.FormatBool(bh.IsAutoReplyActive))
+	response.Success(c, bh)
+}
+
+// TestBusinessHours evaluates whether the current moment or a provided time is within business hours.
+func (h *Handler) TestBusinessHours(c *gin.Context) {
+	withinHours, msg, err := h.svc.IsWithinBusinessHours(time.Now())
+	if err != nil {
+		response.InternalError(c)
+		return
+	}
+
+	response.Success(c, gin.H{
+		"is_within_hours":       withinHours,
+		"out_of_office_message": msg,
+		"server_time":           time.Now().Format(time.RFC3339),
+	})
+}
+
+// ─── Auto Assignment Handlers ────────────────────────────────────────────────
+
+// GetAutoAssignment returns current auto assignment configuration.
+func (h *Handler) GetAutoAssignment(c *gin.Context) {
+	aa, err := h.svc.GetAutoAssignment()
+	if err != nil {
+		response.InternalError(c)
+		return
+	}
+	response.Success(c, aa)
+}
+
+// UpdateAutoAssignment updates configuration for chat auto assignment.
+func (h *Handler) UpdateAutoAssignment(c *gin.Context) {
+	var aa AutoAssignmentSetting
+	if err := c.ShouldBindJSON(&aa); err != nil {
+		response.ValidationError(c, validator.ExtractErrors(err))
+		return
+	}
+
+	if err := h.svc.UpdateAutoAssignment(&aa); err != nil {
+		response.InternalError(c)
+		return
+	}
+
+	h.audit(c, "UPDATE_AUTO_ASSIGNMENT", "Strategy: "+aa.Strategy)
+	response.Success(c, aa)
+}
+

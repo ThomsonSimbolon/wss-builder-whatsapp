@@ -132,3 +132,114 @@ func (r *Repository) CreateAuditLog(log *AuditLog) error {
 	}
 	return nil
 }
+
+// ── Business Hours Settings ──────────────────────────────────────────────────
+
+// GetBusinessHours retrieves the single active business hours configuration.
+// If none exists, it initializes and returns a default 08:30-17:30 Mon-Fri configuration.
+func (r *Repository) GetBusinessHours() (*BusinessHourSetting, error) {
+	var bh BusinessHourSetting
+	err := r.db.Order("created_at desc").First(&bh).Error
+	if err != nil {
+		if err == gorm.ErrRecordNotFound {
+			defaultBH := &BusinessHourSetting{
+				Timezone:           "Asia/Jakarta",
+				MondayEnabled:      true,
+				MondayStart:        "08:30",
+				MondayEnd:          "17:30",
+				TuesdayEnabled:     true,
+				TuesdayStart:       "08:30",
+				TuesdayEnd:         "17:30",
+				WednesdayEnabled:   true,
+				WednesdayStart:     "08:30",
+				WednesdayEnd:       "17:30",
+				ThursdayEnabled:    true,
+				ThursdayStart:      "08:30",
+				ThursdayEnd:        "17:30",
+				FridayEnabled:      true,
+				FridayStart:        "08:30",
+				FridayEnd:          "17:30",
+				SaturdayEnabled:    false,
+				SaturdayStart:      "08:30",
+				SaturdayEnd:        "13:00",
+				SundayEnabled:      false,
+				SundayStart:        "08:30",
+				SundayEnd:          "13:00",
+				IsAutoReplyActive:  true,
+				OutOfOfficeMessage: "Halo! Terima kasih telah menghubungi kami. Saat ini kami sedang berada di luar jam operasional (Senin - Jumat 08.30 - 17.30 WIB). Pesan Anda sudah kami simpan dan akan dibalas secepatnya di jam kerja berikutnya.",
+				CooldownMinutes:    360,
+			}
+			_ = r.db.Create(defaultBH)
+			return defaultBH, nil
+		}
+		return nil, fmt.Errorf("settings.repository: get business hours: %w", err)
+	}
+	return &bh, nil
+}
+
+// SaveBusinessHours inserts or updates the business hours configuration.
+func (r *Repository) SaveBusinessHours(bh *BusinessHourSetting) error {
+	var count int64
+	r.db.Model(&BusinessHourSetting{}).Count(&count)
+
+	if count > 0 {
+		var existing BusinessHourSetting
+		if err := r.db.Order("created_at desc").First(&existing).Error; err == nil {
+			bh.ID = existing.ID
+			bh.CreatedAt = existing.CreatedAt
+			if err := r.db.Save(bh).Error; err != nil {
+				return fmt.Errorf("settings.repository: update business hours: %w", err)
+			}
+			return nil
+		}
+	}
+
+	if err := r.db.Create(bh).Error; err != nil {
+		return fmt.Errorf("settings.repository: create business hours: %w", err)
+	}
+	return nil
+}
+
+// ── Auto Assignment Settings ─────────────────────────────────────────────────
+
+// GetAutoAssignment retrieves the single auto assignment configuration.
+func (r *Repository) GetAutoAssignment() (*AutoAssignmentSetting, error) {
+	var aa AutoAssignmentSetting
+	err := r.db.Order("created_at desc").First(&aa).Error
+	if err != nil {
+		if err == gorm.ErrRecordNotFound {
+			defaultAA := &AutoAssignmentSetting{
+				IsEnabled: true,
+				Strategy:  "round_robin",
+			}
+			_ = r.db.Create(defaultAA)
+			return defaultAA, nil
+		}
+		return nil, fmt.Errorf("settings.repository: get auto assignment: %w", err)
+	}
+	return &aa, nil
+}
+
+// SaveAutoAssignment inserts or updates the auto assignment configuration.
+func (r *Repository) SaveAutoAssignment(aa *AutoAssignmentSetting) error {
+	var count int64
+	r.db.Model(&AutoAssignmentSetting{}).Count(&count)
+
+	if count > 0 {
+		var existing AutoAssignmentSetting
+		if err := r.db.Order("created_at desc").First(&existing).Error; err == nil {
+			aa.ID = existing.ID
+			aa.CreatedAt = existing.CreatedAt
+			if err := r.db.Save(aa).Error; err != nil {
+				return fmt.Errorf("settings.repository: update auto assignment: %w", err)
+			}
+			return nil
+		}
+	}
+
+	if err := r.db.Create(aa).Error; err != nil {
+		return fmt.Errorf("settings.repository: create auto assignment: %w", err)
+	}
+	return nil
+}
+

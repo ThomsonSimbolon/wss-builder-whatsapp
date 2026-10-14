@@ -6,10 +6,11 @@ import (
 )
 
 const (
-	RoleAdmin     = "admin"
-	RoleCS        = "cs"
-	RoleMarketing = "marketing"
-	RoleHRD       = "hrd"
+	RoleAdmin      = "admin"
+	RoleSupervisor = "supervisor"
+	RoleCS         = "cs"
+	RoleMarketing  = "marketing"
+	RoleHRD        = "hrd"
 )
 
 // RequireRole returns a Gin middleware that allows only requests from users with one of the allowed roles.
@@ -40,12 +41,17 @@ func AdminOnly() gin.HandlerFunc {
 	return RequireRole(RoleAdmin)
 }
 
-// AdminOrCS is a pre-built middleware that allows both admin and customer service roles.
+// AdminOrSupervisor allows admin and supervisor roles.
+func AdminOrSupervisor() gin.HandlerFunc {
+	return RequireRole(RoleAdmin, RoleSupervisor)
+}
+
+// AdminOrCS is a pre-built middleware that allows admin, supervisor, and customer service roles.
 func AdminOrCS() gin.HandlerFunc {
-	return RequireRole(RoleAdmin, RoleCS)
+	return RequireRole(RoleAdmin, RoleSupervisor, RoleCS)
 }
 
 // AdminOrHRD is a pre-built middleware that allows both admin and HRD roles.
 func AdminOrHRD() gin.HandlerFunc {
-	return RequireRole(RoleAdmin, RoleHRD)
+	return RequireRole(RoleAdmin, RoleSupervisor, RoleHRD)
 }

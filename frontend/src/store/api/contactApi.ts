@@ -46,6 +46,13 @@ export const contactApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ['Conversation'],
     }),
+    getRecipients: builder.mutation<ApiResponse<{ phone: string; name: string }[]>, { tag?: string; favoriteOnly?: boolean; ids?: number[] }>({
+      query: (body) => ({
+        url: '/api/contacts/recipients',
+        method: 'POST',
+        body,
+      }),
+    }),
   }),
 });
 
@@ -55,5 +62,6 @@ export const {
   useUpdateContactMutation,
   useImportContactsMutation,
   useSendManualMessageMutation,
+  useGetRecipientsMutation,
 } = contactApi;
 

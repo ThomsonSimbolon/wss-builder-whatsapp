@@ -7,7 +7,7 @@ import {
   Send, Settings, Smartphone, Ticket, Users,
   BookOpen, HelpCircle, CheckSquare, X, Check, Shield, UsersRound, Sparkles,
   Search, ArrowRight, CornerDownLeft, Command,
-  UserCheck, BookUser, Zap, ShieldCheck, Activity,
+  UserCheck, BookUser, Zap, ShieldCheck, Activity, ChevronDown,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -19,6 +19,7 @@ import {
   useMarkAllNotificationsReadMutation,
 } from '@/store/api/notificationApi';
 import { useLogoutMutation } from '@/store/api/authApi';
+import { useUpdateMyPresenceMutation } from '@/store/api/userApi';
 import { authActions } from '@/store/slices/authSlice';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useGetDevicesQuery } from '@/store/api/deviceApi';
@@ -30,7 +31,7 @@ export type NavItem = {
   href: string;
   icon: any;
   section: NavSectionKey;
-  allowedRoles?: ('admin' | 'cs' | 'marketing' | 'hrd')[];
+  allowedRoles?: ('admin' | 'supervisor' | 'cs' | 'marketing' | 'hrd')[];
   description?: string;
 };
 
@@ -38,23 +39,23 @@ const navItems: NavItem[] = [
   // 1. Operasional (Core Gateway & Chat CS)
   { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, section: 'operations', description: 'Metrik & status sistem operasional' },
   { label: 'Devices', href: '/devices', icon: Smartphone, section: 'operations', allowedRoles: ['admin'], description: 'Koneksi perangkat gateway WhatsApp' },
-  { label: 'Inbox', href: '/inbox', icon: MessageSquare, section: 'operations', allowedRoles: ['admin', 'cs'], description: 'Shared Inbox percakapan WhatsApp' },
-  { label: 'Quick Replies', href: '/quick-replies', icon: Zap, section: 'operations', allowedRoles: ['admin', 'cs'], description: 'Template balasan cepat shortcut' },
-  { label: 'Tickets', href: '/tickets', icon: Ticket, section: 'operations', allowedRoles: ['admin', 'cs', 'hrd'], description: 'Tiket bantuan & tracking SLA' },
+  { label: 'Inbox', href: '/inbox', icon: MessageSquare, section: 'operations', allowedRoles: ['admin', 'supervisor', 'cs'], description: 'Shared Inbox percakapan WhatsApp' },
+  { label: 'Quick Replies', href: '/quick-replies', icon: Zap, section: 'operations', allowedRoles: ['admin', 'supervisor', 'cs'], description: 'Template balasan cepat shortcut' },
+  { label: 'Tickets', href: '/tickets', icon: Ticket, section: 'operations', allowedRoles: ['admin', 'supervisor', 'cs', 'hrd'], description: 'Tiket bantuan & tracking SLA' },
 
   // 2. CRM & Pemasaran (CRM Data, Template & Broadcast)
-  { label: 'Customers', href: '/customers', icon: UserCheck, section: 'crm_growth', allowedRoles: ['admin', 'cs', 'hrd'], description: 'CRM pelanggan & penugasan staf CS' },
-  { label: 'Contacts', href: '/contacts', icon: BookUser, section: 'crm_growth', allowedRoles: ['admin', 'cs', 'marketing', 'hrd'], description: 'Database kontak & tag segmentasi' },
-  { label: 'Templates', href: '/templates', icon: FileText, section: 'crm_growth', allowedRoles: ['admin', 'cs', 'marketing'], description: 'Koleksi template pesan broadcast' },
-  { label: 'AI Template Generator', href: '/ai-template', icon: Sparkles, section: 'crm_growth', allowedRoles: ['admin', 'cs', 'marketing'], description: 'Generator pesan promosi cerdas' },
-  { label: 'Campaigns', href: '/campaigns', icon: Send, section: 'crm_growth', allowedRoles: ['admin', 'marketing'], description: 'Kampanye broadcast blast pesan' },
+  { label: 'Customers', href: '/customers', icon: UserCheck, section: 'crm_growth', allowedRoles: ['admin', 'supervisor', 'cs', 'hrd'], description: 'CRM pelanggan & penugasan staf CS' },
+  { label: 'Contacts', href: '/contacts', icon: BookUser, section: 'crm_growth', allowedRoles: ['admin', 'supervisor', 'cs', 'marketing', 'hrd'], description: 'Database kontak & tag segmentasi' },
+  { label: 'Templates', href: '/templates', icon: FileText, section: 'crm_growth', allowedRoles: ['admin', 'supervisor', 'cs', 'marketing'], description: 'Koleksi template pesan broadcast' },
+  { label: 'AI Template Generator', href: '/ai-template', icon: Sparkles, section: 'crm_growth', allowedRoles: ['admin', 'supervisor', 'cs', 'marketing'], description: 'Generator pesan promosi cerdas' },
+  { label: 'Campaigns', href: '/campaigns', icon: Send, section: 'crm_growth', allowedRoles: ['admin', 'supervisor', 'marketing'], description: 'Kampanye broadcast blast pesan' },
 
   // 3. Manajemen & Tim (Users, Teams, Sessions, Analytics & Settings)
   { label: 'Users', href: '/users', icon: ShieldCheck, section: 'management', allowedRoles: ['admin'], description: 'Manajemen pengguna & hak akses peran' },
-  { label: 'Teams', href: '/teams', icon: UsersRound, section: 'management', allowedRoles: ['admin', 'cs', 'marketing', 'hrd'], description: 'Struktur tim kerja & divisi' },
-  { label: 'Team Activity', href: '/team-activity', icon: Activity, section: 'management', allowedRoles: ['admin', 'hrd'], description: 'Audit log aktivitas staf & jam kerja' },
+  { label: 'Teams', href: '/teams', icon: UsersRound, section: 'management', allowedRoles: ['admin', 'supervisor', 'cs', 'marketing', 'hrd'], description: 'Struktur tim kerja & divisi' },
+  { label: 'Team Activity', href: '/team-activity', icon: Activity, section: 'management', allowedRoles: ['admin', 'supervisor', 'hrd'], description: 'Audit log aktivitas staf & jam kerja' },
   { label: 'Sessions', href: '/sessions', icon: Key, section: 'management', allowedRoles: ['admin'], description: 'Daftar sesi login aktif & keamanan' },
-  { label: 'Analytics', href: '/analytics', icon: BarChart3, section: 'management', allowedRoles: ['admin', 'hrd'], description: 'Laporan respon SLA & performa konsol' },
+  { label: 'Analytics', href: '/analytics', icon: BarChart3, section: 'management', allowedRoles: ['admin', 'supervisor', 'hrd'], description: 'Laporan respon SLA & performa konsol' },
   { label: 'Settings', href: '/settings', icon: Settings, section: 'management', allowedRoles: ['admin'], description: 'Pengaturan sistem & konfigurasi' },
 ];
 
@@ -279,6 +280,8 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const [mounted, setMounted] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [showNotifDropdown, setShowNotifDropdown] = useState(false);
+  const [showPresenceDropdown, setShowPresenceDropdown] = useState(false);
+  const [updatePresence] = useUpdateMyPresenceMutation();
 
   const [showGuideDrawer, setShowGuideDrawer] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -641,6 +644,83 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                     : (lang === 'id' ? '0 Nomor Terhubung' : '0 Devices Connected')}
                 </span>
               </Link>
+            )}
+
+            {/* Live Agent Presence Selector */}
+            {mounted && user && (
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setShowPresenceDropdown(!showPresenceDropdown)}
+                  className={`flex h-9 items-center gap-1.5 sm:gap-2 rounded-lg border px-2.5 text-xs font-semibold transition-colors ${
+                    (user.presence_status || 'online') === 'online'
+                      ? 'border-emerald-200 bg-emerald-50/70 text-emerald-700 hover:bg-emerald-100/60'
+                      : user.presence_status === 'away'
+                      ? 'border-amber-200 bg-amber-50/70 text-amber-700 hover:bg-amber-100/60'
+                      : user.presence_status === 'busy'
+                      ? 'border-rose-200 bg-rose-50/70 text-rose-700 hover:bg-rose-100/60'
+                      : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                  }`}
+                  title={lang === 'id' ? 'Ubah status kehadiran Anda' : 'Change presence status'}
+                >
+                  <span
+                    className={`h-2 w-2 rounded-full shrink-0 ${
+                      (user.presence_status || 'online') === 'online'
+                        ? 'bg-emerald-500 animate-pulse'
+                        : user.presence_status === 'away'
+                        ? 'bg-amber-500'
+                        : user.presence_status === 'busy'
+                        ? 'bg-rose-500'
+                        : 'bg-slate-400'
+                    }`}
+                  />
+                  <span className="capitalize hidden sm:inline">
+                    {user.presence_status === 'away'
+                      ? (lang === 'id' ? 'Istirahat' : 'Away')
+                      : user.presence_status === 'busy'
+                      ? (lang === 'id' ? 'Sibuk' : 'Busy')
+                      : user.presence_status === 'offline'
+                      ? 'Offline'
+                      : 'Online'}
+                  </span>
+                  <ChevronDown size={13} className="opacity-60 shrink-0" />
+                </button>
+
+                {showPresenceDropdown && (
+                  <div className="absolute right-0 mt-2 w-48 rounded-xl border border-line bg-white p-1.5 shadow-xl z-50 animate-in fade-in zoom-in-95">
+                    <div className="px-2.5 py-1.5 text-[10px] font-bold text-ink/40 uppercase tracking-wider">
+                      {lang === 'id' ? 'Status Kehadiran' : 'Agent Presence'}
+                    </div>
+                    {[
+                      { status: 'online', labelId: 'Online (Siap Chat)', labelEn: 'Online (Ready)', color: 'bg-emerald-500' },
+                      { status: 'away', labelId: 'Istirahat (Away)', labelEn: 'Away (Break)', color: 'bg-amber-500' },
+                      { status: 'busy', labelId: 'Sibuk (Busy)', labelEn: 'Busy', color: 'bg-rose-500' },
+                      { status: 'offline', labelId: 'Offline', labelEn: 'Offline', color: 'bg-slate-400' },
+                    ].map((item) => (
+                      <button
+                        key={item.status}
+                        type="button"
+                        onClick={async () => {
+                          setShowPresenceDropdown(false);
+                          try {
+                            await updatePresence({ status: item.status as any }).unwrap();
+                            dispatch(authActions.setPresenceStatus(item.status as any));
+                          } catch (_) {}
+                        }}
+                        className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium transition-colors ${
+                          (user.presence_status || 'online') === item.status
+                            ? 'bg-accent/10 text-accent font-bold'
+                            : 'text-ink/80 hover:bg-surface'
+                        }`}
+                      >
+                        <span className={`h-2 w-2 rounded-full shrink-0 ${item.color}`} />
+                        <span className="flex-1 text-left">{lang === 'id' ? item.labelId : item.labelEn}</span>
+                        {(user.presence_status || 'online') === item.status && <Check size={14} className="text-accent" />}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
             )}
 
             {/* Guide & Help Drawer Button */}

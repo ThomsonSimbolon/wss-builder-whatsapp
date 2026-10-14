@@ -80,6 +80,8 @@ func main() {
 		&settings.APIKey{},
 		&settings.WebhookSetting{},
 		&settings.AuditLog{},
+		&settings.BusinessHourSetting{},
+		&settings.AutoAssignmentSetting{},
 		&ticket.Ticket{},
 		&ticket.TicketComment{},
 		&ai.AIQuota{},
@@ -146,6 +148,8 @@ func main() {
 	notifSvc  := notification.NewService(notifRepo)
 	campSvc := campaign.NewServiceWithOptions(campRepo, asynqClient, devManager, redisClient, devRepo, devRepo)
 	settingsSvc := settings.NewService(settingsRepo)
+	inboxSvc.SetSettingsService(settingsSvc)
+	inboxSvc.SetUserService(userSvc)
 
 	// Set API Key validation callback for middleware
 	middleware.APIKeyValidator = func(key string) (uint, string, error) {
@@ -189,6 +193,7 @@ func main() {
 		aiConfig.GeminiBaseURL,
 	)
 	aiService := ai.NewService(aiRepo, aiClient, aiConfig)
+	aiService.SetInboxRepo(inboxRepo)
 	aiHandler := ai.NewHandler(aiService)
 
 	handlers := &router.Handlers{

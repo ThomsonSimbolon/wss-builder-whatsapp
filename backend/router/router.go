@@ -138,16 +138,19 @@ func registerGroup(group *gin.RouterGroup, h *Handlers, authMW, adminOnly, admin
 		templates.DELETE("/:id", writeMW, h.Template.Delete)
 	}
 
-	// Campaigns routes (Admin & Marketing only)
-	campaigns := group.Group("/campaigns", authMW, middleware.RequireRole("admin", "marketing"))
+	// Campaigns routes (Admin, Marketing & Supervisor)
+	campaigns := group.Group("/campaigns", authMW, middleware.RequireRole(middleware.RoleAdmin, middleware.RoleMarketing, middleware.RoleSupervisor))
 	{
 		campaigns.GET("", h.Campaign.List)
 		campaigns.GET("/:id", h.Campaign.GetByID)
-		campaigns.POST("", h.Campaign.Create)
+		campaigns.POST("", middleware.RequireRole(middleware.RoleAdmin, middleware.RoleMarketing), h.Campaign.Create)
+		campaigns.POST("/:id/submit-approval", middleware.RequireRole(middleware.RoleAdmin, middleware.RoleMarketing), h.Campaign.SubmitApproval)
+		campaigns.POST("/:id/approve", middleware.RequireRole(middleware.RoleAdmin, middleware.RoleSupervisor), h.Campaign.Approve)
+		campaigns.POST("/:id/reject", middleware.RequireRole(middleware.RoleAdmin, middleware.RoleSupervisor), h.Campaign.Reject)
 		campaigns.POST("/:id/start", h.Campaign.Start)
 		campaigns.POST("/:id/pause", h.Campaign.Pause)
 		campaigns.POST("/:id/resume", h.Campaign.Resume)
-		campaigns.DELETE("/:id", h.Campaign.Delete)
+		campaigns.DELETE("/:id", middleware.RequireRole(middleware.RoleAdmin, middleware.RoleMarketing), h.Campaign.Delete)
 	}
 
 	// Anti-ban monitoring routes (Admin & Marketing only)
@@ -157,23 +160,32 @@ func registerGroup(group *gin.RouterGroup, h *Handlers, authMW, adminOnly, admin
 		antiban.GET("/devices/:id", h.AntiBan.GetDeviceStatus)
 	}
 
-	// Settings routes (Admin only)
-	settings := group.Group("/settings", authMW, adminOnly)
+	// Settings routes
+	settings := group.Group("/settings", authMW)
 	{
-		settings.GET("/api-keys", h.Settings.ListAPIKeys)
-		settings.POST("/api-keys", h.Settings.CreateAPIKey)
-		settings.DELETE("/api-keys/:id", h.Settings.DeleteAPIKey)
+		settings.GET("/api-keys", adminOnly, h.Settings.ListAPIKeys)
+		settings.POST("/api-keys", adminOnly, h.Settings.CreateAPIKey)
+		settings.DELETE("/api-keys/:id", adminOnly, h.Settings.DeleteAPIKey)
 
-		settings.GET("/webhook", h.Settings.GetWebhook)
-		settings.PUT("/webhook", h.Settings.UpdateWebhook)
-		settings.POST("/webhook/test", h.Settings.TestWebhook)
+		settings.GET("/webhook", adminOnly, h.Settings.GetWebhook)
+		settings.PUT("/webhook", adminOnly, h.Settings.UpdateWebhook)
+		settings.POST("/webhook/test", adminOnly, h.Settings.TestWebhook)
 
-		settings.GET("/audit-logs", h.Settings.ListAuditLogs)
+		settings.GET("/audit-logs", adminOnly, h.Settings.ListAuditLogs)
+
+		// Business Hours & Auto-Reply
+		settings.GET("/business-hours", h.Settings.GetBusinessHours)
+		settings.PUT("/business-hours", adminOnly, h.Settings.UpdateBusinessHours)
+		settings.POST("/business-hours/test", adminOnly, h.Settings.TestBusinessHours)
+
+		// Auto Assignment
+		settings.GET("/auto-assignment", h.Settings.GetAutoAssignment)
+		settings.PUT("/auto-assignment", adminOnly, h.Settings.UpdateAutoAssignment)
 	}
 
-	// Ticket routes — admin + cs (full access), hrd (read only)
-	ticketReadMW := middleware.RequireRole(middleware.RoleAdmin, middleware.RoleCS, middleware.RoleHRD)
-	ticketWriteMW := middleware.RequireRole(middleware.RoleAdmin, middleware.RoleCS)
+	// Ticket routes — admin + supervisor + cs (full access), hrd (read only)
+	ticketReadMW := middleware.RequireRole(middleware.RoleAdmin, middleware.RoleCS, middleware.RoleSupervisor, middleware.RoleHRD)
+	ticketWriteMW := middleware.RequireRole(middleware.RoleAdmin, middleware.RoleCS, middleware.RoleSupervisor)
 	tickets := group.Group("/tickets", authMW)
 	{
 		tickets.GET("", ticketReadMW, h.Ticket.List)
@@ -189,11 +201,13 @@ func registerGroup(group *gin.RouterGroup, h *Handlers, authMW, adminOnly, admin
 		tickets.DELETE("/:id/comments/:comment_id", ticketWriteMW, h.Ticket.DeleteComment)
 	}
 
-	// AI routes — Template Generator (Admin, CS, Marketing)
-	aiTemplateMW := middleware.RequireRole(middleware.RoleAdmin, middleware.RoleCS, middleware.RoleMarketing)
+	// AI routes — Template Generator, Chat Summarizer & Smart Replies (Admin, Supervisor, CS, Marketing)
+	aiGeneralMW := middleware.RequireRole(middleware.RoleAdmin, middleware.RoleSupervisor, middleware.RoleCS, middleware.RoleMarketing)
 	aiRoutes := group.Group("/ai", authMW)
 	{
-		aiRoutes.POST("/template/generate", aiTemplateMW, h.AI.GenerateTemplate)
+		aiRoutes.POST("/template/generate", aiGeneralMW, h.AI.GenerateTemplate)
+		aiRoutes.POST("/chat/summarize", aiGeneralMW, h.AI.SummarizeChat)
+		aiRoutes.POST("/chat/smart-replies", aiGeneralMW, h.AI.GenerateSmartReplies)
 		aiRoutes.GET("/quota", h.AI.GetQuota)
 	}
 

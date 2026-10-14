@@ -2,6 +2,7 @@
 
 import { Eye, FileSpreadsheet, Loader2, Plus, Star, Search, ShieldAlert, Upload, Users, Send, X, Download } from 'lucide-react';
 import { FormEvent, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { PageHeader } from '@/components/common/PageHeader';
 import { DashboardShell } from '@/components/layout/DashboardShell';
 import { RoleGate } from '@/components/common/RoleGate';
@@ -266,7 +267,7 @@ export default function ContactsPage() {
 
   return (
     <DashboardShell>
-      <RoleGate allowedRoles={['admin', 'cs', 'marketing', 'hrd']}>
+      <RoleGate allowedRoles={['admin', 'supervisor', 'cs', 'marketing', 'hrd']}>
         <div className="flex flex-col gap-6">
         <PageHeader
           eyebrow="CRM"
@@ -274,6 +275,15 @@ export default function ContactsPage() {
           description={trans('contDesc')}
           actions={
             <div className="flex flex-wrap items-center gap-2">
+              {(user?.role === 'admin' || user?.role === 'marketing' || user?.role === 'supervisor') && (
+                <Link
+                  href="/campaigns?from_contacts=true"
+                  className="flex h-10 items-center gap-2 rounded-md bg-accent px-4 text-sm font-medium text-white shadow-sm hover:bg-accent/90 transition-colors"
+                >
+                  <Send size={15} />
+                  {lang === 'id' ? 'Kirim Campaign Broadcast' : 'Send Campaign Broadcast'}
+                </Link>
+              )}
               <button
                 type="button"
                 onClick={handleExportContacts}

@@ -365,9 +365,52 @@ func (h *Handler) RegisterRoutes(rg *gin.RouterGroup, authMW gin.HandlerFunc, ad
 		marketingOnly := middleware.RequireRole(middleware.RoleMarketing)
 		contacts.POST("/:id/send", marketingOnly, h.SendManualMessage)
 
+		// Get recipients for campaign targeting (Admin & Marketing)
+		campTargetMW := middleware.RequireRole(middleware.RoleAdmin, middleware.RoleMarketing)
+		contacts.POST("/recipients", campTargetMW, h.GetRecipients)
+		contacts.GET("/recipients", campTargetMW, h.GetRecipients)
+
 		// Deleting contacts is restricted to admin only
 		contacts.DELETE("/:id", adminOnly, h.Delete)
 	}
+}
+
+// GetRecipients returns a formatted list of recipient objects {phone, name} matching filters or IDs.
+func (h *Handler) GetRecipients(c *gin.Context) {
+	var req struct {
+		Tag          string `json:"tag"`
+		FavoriteOnly bool   `json:"favoriteOnly"`
+		IDs          []uint `json:"ids"`
+	}
+	_ = c.ShouldBindJSON(&req)
+
+	if req.Tag == "" {
+		req.Tag = c.Query("tag")
+	}
+	if !req.FavoriteOnly && c.Query("favoriteOnly") == "true" {
+		req.FavoriteOnly = true
+	}
+
+	contacts, err := h.svc.GetRecipients(req.Tag, req.FavoriteOnly, req.IDs)
+	if err != nil {
+		response.InternalError(c)
+		return
+	}
+
+	type RecipientItem struct {
+		Phone string `json:"phone"`
+		Name  string `json:"name"`
+	}
+
+	res := make([]RecipientItem, len(contacts))
+	for i, ct := range contacts {
+		res[i] = RecipientItem{
+			Phone: ct.Phone,
+			Name:  ct.Name,
+		}
+	}
+
+	response.Success(c, res)
 }
 
 // SendManualMessage parses input and triggers a manual template message to the contact.

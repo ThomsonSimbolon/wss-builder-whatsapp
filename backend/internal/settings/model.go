@@ -44,3 +44,48 @@ type AuditLog struct {
 
 // TableName overrides the default GORM table name.
 func (AuditLog) TableName() string { return "audit_logs" }
+
+// BusinessHourSetting stores business hours schedule and auto-reply configuration.
+type BusinessHourSetting struct {
+	gorm.Model
+	Timezone           string `gorm:"size:50;default:'Asia/Jakarta'" json:"timezone"`
+	MondayEnabled      bool   `gorm:"default:true" json:"monday_enabled"`
+	MondayStart        string `gorm:"size:5;default:'08:30'" json:"monday_start"`
+	MondayEnd          string `gorm:"size:5;default:'17:30'" json:"monday_end"`
+	TuesdayEnabled     bool   `gorm:"default:true" json:"tuesday_enabled"`
+	TuesdayStart       string `gorm:"size:5;default:'08:30'" json:"tuesday_start"`
+	TuesdayEnd         string `gorm:"size:5;default:'17:30'" json:"tuesday_end"`
+	WednesdayEnabled   bool   `gorm:"default:true" json:"wednesday_enabled"`
+	WednesdayStart     string `gorm:"size:5;default:'08:30'" json:"wednesday_start"`
+	WednesdayEnd       string `gorm:"size:5;default:'17:30'" json:"wednesday_end"`
+	ThursdayEnabled    bool   `gorm:"default:true" json:"thursday_enabled"`
+	ThursdayStart      string `gorm:"size:5;default:'08:30'" json:"thursday_start"`
+	ThursdayEnd        string `gorm:"size:5;default:'17:30'" json:"thursday_end"`
+	FridayEnabled      bool   `gorm:"default:true" json:"friday_enabled"`
+	FridayStart        string `gorm:"size:5;default:'08:30'" json:"friday_start"`
+	FridayEnd          string `gorm:"size:5;default:'17:30'" json:"friday_end"`
+	SaturdayEnabled    bool   `gorm:"default:false" json:"saturday_enabled"`
+	SaturdayStart      string `gorm:"size:5;default:'08:30'" json:"saturday_start"`
+	SaturdayEnd        string `gorm:"size:5;default:'13:00'" json:"saturday_end"`
+	SundayEnabled      bool   `gorm:"default:false" json:"sunday_enabled"`
+	SundayStart        string `gorm:"size:5;default:'08:30'" json:"sunday_start"`
+	SundayEnd          string `gorm:"size:5;default:'13:00'" json:"sunday_end"`
+
+	IsAutoReplyActive  bool   `gorm:"default:true" json:"is_auto_reply_active"`
+	OutOfOfficeMessage string `gorm:"type:text" json:"out_of_office_message"`
+	CooldownMinutes    int    `gorm:"default:360" json:"cooldown_minutes"`
+}
+
+// TableName overrides the default GORM table name.
+func (BusinessHourSetting) TableName() string { return "business_hour_settings" }
+
+// AutoAssignmentSetting stores configuration for automatic chat assignment.
+type AutoAssignmentSetting struct {
+	gorm.Model
+	IsEnabled bool   `gorm:"default:true" json:"is_enabled"`
+	Strategy  string `gorm:"size:20;default:'round_robin'" json:"strategy"` // "round_robin" | "least_active"
+}
+
+// TableName overrides the default GORM table name.
+func (AutoAssignmentSetting) TableName() string { return "auto_assignment_settings" }
+

@@ -216,8 +216,15 @@ func (s *Service) StartCampaign(id uint) (*Campaign, error) {
 		return nil, err
 	}
 
-	if c.Status != StatusDraft && c.Status != StatusScheduled && c.Status != StatusFailed {
+	if c.Status != StatusDraft && c.Status != StatusScheduled && c.Status != StatusFailed && c.Status != StatusApproved {
 		return nil, fmt.Errorf("cannot start campaign from status %s", c.Status)
+	}
+
+	if c.Status == StatusPendingApproval || c.ApprovalStatus == "pending" {
+		return nil, errors.New("kampanye sedang menunggu persetujuan (approval) sebelum dapat dijalankan")
+	}
+	if c.Status == StatusRejected || c.ApprovalStatus == "rejected" {
+		return nil, fmt.Errorf("kampanye telah ditolak: %s", c.RejectionReason)
 	}
 
 	// === ANTI-BAN: Cooldown Period Check ===
@@ -300,6 +307,71 @@ func (s *Service) ResumeCampaign(id uint) (*Campaign, error) {
 // DeleteCampaign deletes a campaign record.
 func (s *Service) DeleteCampaign(id uint) error {
 	return s.repo.Delete(id)
+}
+
+// SubmitApproval submits a draft campaign for supervisor/admin approval.
+func (s *Service) SubmitApproval(id uint) (*Campaign, error) {
+	c, err := s.repo.GetByID(id)
+	if err != nil {
+		return nil, err
+	}
+	if c.Status != StatusDraft && c.Status != StatusRejected {
+		return nil, fmt.Errorf("hanya kampanye berstatus draft atau ditolak yang dapat diajukan approval (status saat ini: %s)", c.Status)
+	}
+
+	c.Status = StatusPendingApproval
+	c.ApprovalStatus = "pending"
+	c.RejectionReason = ""
+	if err := s.repo.Update(c); err != nil {
+		return nil, err
+	}
+	return c, nil
+}
+
+// ApproveCampaign approves a pending campaign.
+func (s *Service) ApproveCampaign(id uint, approverID uint) (*Campaign, error) {
+	c, err := s.repo.GetByID(id)
+	if err != nil {
+		return nil, err
+	}
+	if c.Status != StatusPendingApproval && c.ApprovalStatus != "pending" {
+		return nil, fmt.Errorf("hanya kampanye berstatus pending approval yang dapat disetujui (status saat ini: %s)", c.Status)
+	}
+
+	now := time.Now()
+	c.Status = StatusApproved
+	c.ApprovalStatus = "approved"
+	c.ApprovedByID = &approverID
+	c.ApprovedAt = &now
+	c.RejectionReason = ""
+
+	if err := s.repo.Update(c); err != nil {
+		return nil, err
+	}
+	return c, nil
+}
+
+// RejectCampaign rejects a pending campaign with a note.
+func (s *Service) RejectCampaign(id uint, approverID uint, reason string) (*Campaign, error) {
+	c, err := s.repo.GetByID(id)
+	if err != nil {
+		return nil, err
+	}
+	if c.Status != StatusPendingApproval && c.ApprovalStatus != "pending" {
+		return nil, fmt.Errorf("hanya kampanye berstatus pending approval yang dapat ditolak (status saat ini: %s)", c.Status)
+	}
+
+	now := time.Now()
+	c.Status = StatusRejected
+	c.ApprovalStatus = "rejected"
+	c.ApprovedByID = &approverID
+	c.ApprovedAt = &now
+	c.RejectionReason = strings.TrimSpace(reason)
+
+	if err := s.repo.Update(c); err != nil {
+		return nil, err
+	}
+	return c, nil
 }
 
 // ProcessStep executes sending a message to a single recipient, updating database counts,

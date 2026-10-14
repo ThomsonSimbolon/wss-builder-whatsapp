@@ -434,6 +434,15 @@ func (s *Service) SendManualTemplateMessage(ctx context.Context, senderID uint, 
 	return s.outboundSender.SendManualMessage(ctx, senderID, deviceID, contactID, waID, rendered)
 }
 
+// GetRecipients returns a list of contacts filtered by tag, favorites, or specific IDs for campaign targeting.
+func (s *Service) GetRecipients(tag string, favoriteOnly bool, ids []uint) ([]Contact, error) {
+	if len(ids) > 0 {
+		return s.repo.FindByIDs(ids)
+	}
+	return s.repo.FindRecipients(tag, favoriteOnly)
+}
+
+
 // ─── Sentinel errors ──────────────────────────────────────────────────────────
 
 var ErrNotFound   = errors.New("contact not found")

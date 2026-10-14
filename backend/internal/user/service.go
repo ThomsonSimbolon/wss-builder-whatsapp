@@ -194,6 +194,27 @@ func (s *Service) UpdateOwnProfile(id uint, name string) (*User, error) {
 	return u, nil
 }
 
+// UpdatePresence changes the presence status of a user (online, away, busy, offline).
+func (s *Service) UpdatePresence(id uint, status string) error {
+	switch status {
+	case "online", "away", "busy", "offline":
+		return s.repo.UpdatePresence(id, status)
+	default:
+		return errors.New("invalid presence status: must be 'online', 'away', 'busy', or 'offline'")
+	}
+}
+
+// FindNextAvailableCS returns the next online CS for round-robin assignment.
+func (s *Service) FindNextAvailableCS() (*User, error) {
+	return s.repo.FindNextAvailableCS()
+}
+
+// TouchLastAssignedAt updates the last assignment timestamp of a CS agent.
+func (s *Service) TouchLastAssignedAt(id uint) error {
+	return s.repo.TouchLastAssignedAt(id)
+}
+
+
 // ─── Sentinel errors ──────────────────────────────────────────────────────────
 
 var ErrNotFound    = errors.New("user not found")

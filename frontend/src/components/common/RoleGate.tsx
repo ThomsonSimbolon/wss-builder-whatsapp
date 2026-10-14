@@ -8,7 +8,7 @@ import { useAppSelector } from '@/store/hooks';
 
 type RoleGateProps = {
   children: ReactNode;
-  allowedRoles?: ('admin' | 'cs' | 'marketing' | 'hrd')[];
+  allowedRoles?: ('admin' | 'supervisor' | 'cs' | 'marketing' | 'hrd')[];
   fallback?: ReactNode;
 };
 

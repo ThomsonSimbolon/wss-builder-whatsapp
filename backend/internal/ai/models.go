@@ -264,3 +264,50 @@ func IsValidLength(length string) bool {
 	}
 	return false
 }
+
+// ============================================
+// Chat Summarizer Request/Response Models
+// ============================================
+
+type ChatMessageInput struct {
+	Sender string `json:"sender"` // "customer", "agent", "system"
+	Text   string `json:"text"`
+	Time   string `json:"time,omitempty"`
+}
+
+type ChatSummarizeRequest struct {
+	ConversationID uint               `json:"conversationId"`
+	Messages       []ChatMessageInput `json:"messages,omitempty"`
+	Language       string             `json:"language,omitempty"` // "id" or "en"
+}
+
+type ChatSummarizeResponse struct {
+	CustomerIntent string   `json:"customer_intent"`
+	ContextSummary string   `json:"context_summary"`
+	ActionPoints   []string `json:"action_points"`
+	KeyTopics      []string `json:"key_topics"`
+	Sentiment      string   `json:"sentiment"` // "positive", "neutral", "negative", "urgent"
+	QuotaRemaining int      `json:"quota_remaining"`
+}
+
+// ============================================
+// Smart Reply Suggestions Request/Response Models
+// ============================================
+
+type SmartReplyRequest struct {
+	ConversationID uint               `json:"conversationId"`
+	Messages       []ChatMessageInput `json:"messages,omitempty"`
+	Tone           string             `json:"tone,omitempty"` // "friendly", "formal", "concise"
+	Language       string             `json:"language,omitempty"`
+}
+
+type SmartReplySuggestion struct {
+	Label string `json:"label"` // Short title e.g. "Konfirmasi Pembayaran"
+	Text  string `json:"text"`  // Full ready-to-send text
+	Tone  string `json:"tone"`
+}
+
+type SmartReplyResponse struct {
+	Suggestions    []SmartReplySuggestion `json:"suggestions"`
+	QuotaRemaining int                    `json:"quota_remaining"`
+}

@@ -136,21 +136,25 @@ type createRequest struct {
 
 // Response DTOs
 type CampaignResponse struct {
-	ID          uint                `json:"id"`
-	Name        string              `json:"name"`
-	DeviceID    uint                `json:"deviceId"`
-	TemplateID  *uint               `json:"templateId,omitempty"`
-	Content     string              `json:"content"`
-	Status      string              `json:"status"`
-	ScheduledAt *string             `json:"scheduledAt,omitempty"`
-	Total       int                 `json:"total"`
-	Sent        int                 `json:"sent"`
-	Failed      int                 `json:"failed"`
-	DelayMin    int                 `json:"delayMin"`
-	DelayMax    int                 `json:"delayMax"`
-	CreatedAt   string              `json:"createdAt"`
-	UpdatedAt   string              `json:"updatedAt"`
-	Recipients  []RecipientResponse `json:"recipients,omitempty"`
+	ID              uint                `json:"id"`
+	Name            string              `json:"name"`
+	DeviceID        uint                `json:"deviceId"`
+	TemplateID      *uint               `json:"templateId,omitempty"`
+	Content         string              `json:"content"`
+	Status          string              `json:"status"`
+	ApprovalStatus  string              `json:"approvalStatus"`
+	ApprovedByID    *uint               `json:"approvedById,omitempty"`
+	ApprovedAt      *string             `json:"approvedAt,omitempty"`
+	RejectionReason string              `json:"rejectionReason,omitempty"`
+	ScheduledAt     *string             `json:"scheduledAt,omitempty"`
+	Total           int                 `json:"total"`
+	Sent            int                 `json:"sent"`
+	Failed          int                 `json:"failed"`
+	DelayMin        int                 `json:"delayMin"`
+	DelayMax        int                 `json:"delayMax"`
+	CreatedAt       string              `json:"createdAt"`
+	UpdatedAt       string              `json:"updatedAt"`
+	Recipients      []RecipientResponse `json:"recipients,omitempty"`
 }
 
 type RecipientResponse struct {
@@ -170,21 +174,31 @@ func toCampaignResponse(c *Campaign, recipients []CampaignRecipient) CampaignRes
 		sched = &sStr
 	}
 
+	var approvedAt *string
+	if c.ApprovedAt != nil {
+		aStr := c.ApprovedAt.Format(time.RFC3339)
+		approvedAt = &aStr
+	}
+
 	res := CampaignResponse{
-		ID:          c.ID,
-		Name:        c.Name,
-		DeviceID:    c.DeviceID,
-		TemplateID:  c.TemplateID,
-		Content:     c.Content,
-		Status:      c.Status,
-		ScheduledAt: sched,
-		Total:       c.Total,
-		Sent:        c.Sent,
-		Failed:      c.Failed,
-		DelayMin:    c.DelayMin,
-		DelayMax:    c.DelayMax,
-		CreatedAt:   c.CreatedAt.Format(time.RFC3339),
-		UpdatedAt:   c.UpdatedAt.Format(time.RFC3339),
+		ID:              c.ID,
+		Name:            c.Name,
+		DeviceID:        c.DeviceID,
+		TemplateID:      c.TemplateID,
+		Content:         c.Content,
+		Status:          c.Status,
+		ApprovalStatus:  c.ApprovalStatus,
+		ApprovedByID:    c.ApprovedByID,
+		ApprovedAt:      approvedAt,
+		RejectionReason: c.RejectionReason,
+		ScheduledAt:     sched,
+		Total:           c.Total,
+		Sent:            c.Sent,
+		Failed:          c.Failed,
+		DelayMin:        c.DelayMin,
+		DelayMax:        c.DelayMax,
+		CreatedAt:       c.CreatedAt.Format(time.RFC3339),
+		UpdatedAt:       c.UpdatedAt.Format(time.RFC3339),
 	}
 
 	if len(recipients) > 0 {
@@ -457,6 +471,81 @@ func (h *Handler) Delete(c *gin.Context) {
 	}
 
 	response.SuccessWithMessage(c, nil, "campaign deleted successfully")
+}
+
+// SubmitApproval submits campaign for supervisor/admin approval.
+func (h *Handler) SubmitApproval(c *gin.Context) {
+	id, err := parseID(c, "id")
+	if err != nil {
+		response.BadRequest(c, "invalid campaign id")
+		return
+	}
+
+	campaign, err := h.svc.SubmitApproval(id)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			response.NotFound(c, "Campaign")
+			return
+		}
+		response.BadRequest(c, err.Error())
+		return
+	}
+
+	response.SuccessWithMessage(c, toCampaignResponse(campaign, nil), "kampanye berhasil diajukan untuk approval")
+}
+
+// Approve approves a pending campaign.
+func (h *Handler) Approve(c *gin.Context) {
+	id, err := parseID(c, "id")
+	if err != nil {
+		response.BadRequest(c, "invalid campaign id")
+		return
+	}
+
+	userID := c.GetUint("userID")
+	campaign, err := h.svc.ApproveCampaign(id, userID)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			response.NotFound(c, "Campaign")
+			return
+		}
+		response.BadRequest(c, err.Error())
+		return
+	}
+
+	response.SuccessWithMessage(c, toCampaignResponse(campaign, nil), "kampanye berhasil disetujui")
+}
+
+type rejectRequest struct {
+	Reason string `json:"reason" binding:"required,min=3,max=500"`
+}
+
+// Reject rejects a pending campaign with a note.
+func (h *Handler) Reject(c *gin.Context) {
+	id, err := parseID(c, "id")
+	if err != nil {
+		response.BadRequest(c, "invalid campaign id")
+		return
+	}
+
+	var req rejectRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.ValidationError(c, validator.ExtractErrors(err))
+		return
+	}
+
+	userID := c.GetUint("userID")
+	campaign, err := h.svc.RejectCampaign(id, userID, req.Reason)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			response.NotFound(c, "Campaign")
+			return
+		}
+		response.BadRequest(c, err.Error())
+		return
+	}
+
+	response.SuccessWithMessage(c, toCampaignResponse(campaign, nil), "kampanye telah ditolak")
 }
 
 func parseID(c *gin.Context, paramName string) (uint, error) {

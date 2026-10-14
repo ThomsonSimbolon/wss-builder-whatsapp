@@ -9,6 +9,45 @@ export interface VariableInfo {
   example: string;
 }
 
+export interface ChatMessageInput {
+  sender: 'customer' | 'agent' | 'internal_note' | 'system';
+  text: string;
+  time?: string;
+}
+
+export interface ChatSummarizeRequest {
+  conversationId: number;
+  messages?: ChatMessageInput[];
+  language?: 'id' | 'en';
+}
+
+export interface ChatSummarizeResponse {
+  customer_intent: string;
+  context_summary: string;
+  action_points: string[];
+  key_topics: string[];
+  sentiment: 'positive' | 'neutral' | 'negative' | 'urgent';
+  quota_remaining: number;
+}
+
+export interface SmartReplySuggestion {
+  label: string;
+  text: string;
+  tone: string;
+}
+
+export interface SmartReplyRequest {
+  conversationId: number;
+  messages?: ChatMessageInput[];
+  tone?: 'friendly' | 'formal' | 'concise';
+  language?: 'id' | 'en';
+}
+
+export interface SmartReplyResponse {
+  suggestions: SmartReplySuggestion[];
+  quota_remaining: number;
+}
+
 export interface GenerateTemplateRequest {
   purpose: string;
   category?: string;
@@ -144,6 +183,26 @@ export const aiApi = baseApi.injectEndpoints({
         return url;
       },
     }),
+
+    // Summarize conversation using AI Co-Pilot
+    summarizeChat: builder.mutation<{ success: boolean; data: ChatSummarizeResponse }, ChatSummarizeRequest>({
+      query: (body) => ({
+        url: '/api/ai/chat/summarize',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['AIQuota'],
+    }),
+
+    // Get Smart Reply Suggestions using AI Co-Pilot
+    getSmartReplies: builder.mutation<{ success: boolean; data: SmartReplyResponse }, SmartReplyRequest>({
+      query: (body) => ({
+        url: '/api/ai/chat/smart-replies',
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['AIQuota'],
+    }),
   }),
 });
 
@@ -156,4 +215,6 @@ export const {
   useUpdateQuotaMutation,
   useResetQuotaMutation,
   useGetQuotaHistoryQuery,
+  useSummarizeChatMutation,
+  useGetSmartRepliesMutation,
 } = aiApi;

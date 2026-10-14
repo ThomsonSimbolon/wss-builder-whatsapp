@@ -114,3 +114,28 @@ func (r *Repository) FindTemplateByID(id uint) (string, error) {
 	}
 	return content, nil
 }
+
+// FindByIDs retrieves contacts by a list of primary keys, excluding blacklisted.
+func (r *Repository) FindByIDs(ids []uint) ([]Contact, error) {
+	var contacts []Contact
+	if len(ids) == 0 {
+		return contacts, nil
+	}
+	err := r.db.Where("id IN ? AND is_blacklisted = ?", ids, false).Find(&contacts).Error
+	return contacts, err
+}
+
+// FindRecipients finds non-blacklisted contacts matching a tag or favorite filter.
+func (r *Repository) FindRecipients(tag string, favoriteOnly bool) ([]Contact, error) {
+	var contacts []Contact
+	q := r.db.Model(&Contact{}).Where("is_blacklisted = ?", false)
+	if tag != "" {
+		q = q.Where("tags LIKE ?", "%"+tag+"%")
+	}
+	if favoriteOnly {
+		q = q.Where("is_favorite = ?", true)
+	}
+	err := q.Find(&contacts).Error
+	return contacts, err
+}
+

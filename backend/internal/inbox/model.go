@@ -50,8 +50,9 @@ type Conversation struct {
 	AssignedTo    *uint      `gorm:"index"                json:"assigned_to,omitempty"` // FK → users.id
 	Status        string     `gorm:"not null;default:'unassigned';size:20;index" json:"status"`
 	WaID          string     `gorm:"index;size:100"       json:"wa_id,omitempty"` // WhatsApp chat JID
-	LastMessageAt *time.Time `gorm:"index"                json:"last_message_at,omitempty"`
-	UnreadCount   int        `gorm:"default:0"            json:"unread_count"`
+	LastMessageAt     *time.Time `gorm:"index"                json:"last_message_at,omitempty"`
+	LastAutoRepliedAt *time.Time `gorm:"index"                json:"last_auto_replied_at,omitempty"`
+	UnreadCount       int        `gorm:"default:0"            json:"unread_count"`
 
 	// Virtual fields and relations (populated via select/join and preloading)
 	PhoneNumber  string     `gorm:"<-:false"             json:"phone_number"`

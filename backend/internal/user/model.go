@@ -8,10 +8,11 @@ import (
 
 // Role constants for MVP (Phase 2 will add granular permissions via RBAC table).
 const (
-	RoleAdmin     = "admin"
-	RoleCS        = "cs"
-	RoleMarketing = "marketing"
-	RoleHRD       = "hrd"
+	RoleAdmin      = "admin"
+	RoleSupervisor = "supervisor"
+	RoleCS         = "cs"
+	RoleMarketing  = "marketing"
+	RoleHRD        = "hrd"
 )
 
 // User represents an operator account in the system.
@@ -26,7 +27,9 @@ type User struct {
 	IsActive     bool       `gorm:"not null;default:true"     json:"is_active"`
 	LastLoginAt  *time.Time `                                 json:"last_login_at,omitempty"`
 
-	TeamID       *uint      `gorm:"index"                     json:"team_id,omitempty"` // FK → teams.id
+	TeamID         *uint      `gorm:"index"                     json:"team_id,omitempty"` // FK → teams.id
+	PresenceStatus string     `gorm:"size:20;default:'offline'" json:"presence_status"`    // 'online', 'away', 'busy', 'offline'
+	LastAssignedAt *time.Time `gorm:"index"                     json:"last_assigned_at,omitempty"`
 	// Phase 2: SuspendedAt *time.Time
 	// Phase 2: SuspendReason string
 }
@@ -34,7 +37,7 @@ type User struct {
 // TableName overrides the default GORM table name.
 func (User) TableName() string { return "users" }
 
-// IsValidRole checks whether the given role is an accepted MVP role value.
+// IsValidRole checks whether the given role is an accepted role value.
 func IsValidRole(role string) bool {
-	return role == RoleAdmin || role == RoleCS || role == RoleMarketing || role == RoleHRD
+	return role == RoleAdmin || role == RoleSupervisor || role == RoleCS || role == RoleMarketing || role == RoleHRD
 }

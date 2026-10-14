@@ -8,29 +8,36 @@ import (
 
 // Campaign status constants.
 const (
-	StatusDraft     = "draft"
-	StatusScheduled = "scheduled"
-	StatusRunning   = "running"
-	StatusPaused    = "paused"
-	StatusCompleted = "completed"
-	StatusFailed    = "failed"
+	StatusDraft           = "draft"
+	StatusPendingApproval = "pending_approval"
+	StatusApproved        = "approved"
+	StatusRejected        = "rejected"
+	StatusScheduled       = "scheduled"
+	StatusRunning         = "running"
+	StatusPaused          = "paused"
+	StatusCompleted       = "completed"
+	StatusFailed          = "failed"
 )
 
 // Campaign represents a broadcast marketing event.
 type Campaign struct {
 	gorm.Model
 
-	Name        string     `gorm:"not null;size:255"                 json:"name"`
-	DeviceID    uint       `gorm:"not null"                          json:"device_id"`
-	TemplateID  *uint      `gorm:"index"                             json:"template_id,omitempty"`
-	Content     string     `gorm:"type:text;not null"                json:"content"`
-	Status      string     `gorm:"not null;default:'draft';size:20"  json:"status"`
-	ScheduledAt *time.Time `gorm:"index"                             json:"scheduled_at,omitempty"`
-	Total       int        `gorm:"not null;default:0"                json:"total"`
-	Sent        int        `gorm:"not null;default:0"                json:"sent"`
-	Failed      int        `gorm:"not null;default:0"                json:"failed"`
-	DelayMin    int        `gorm:"not null;default:5"                json:"delay_min"`
-	DelayMax    int        `gorm:"not null;default:15"               json:"delay_max"`
+	Name            string     `gorm:"not null;size:255"                 json:"name"`
+	DeviceID        uint       `gorm:"not null"                          json:"device_id"`
+	TemplateID      *uint      `gorm:"index"                             json:"template_id,omitempty"`
+	Content         string     `gorm:"type:text;not null"                json:"content"`
+	Status          string     `gorm:"not null;default:'draft';size:20"  json:"status"`
+	ApprovalStatus  string     `gorm:"size:20;default:'draft'"           json:"approval_status"` // "draft", "pending", "approved", "rejected"
+	ApprovedByID    *uint      `json:"approved_by_id,omitempty"`
+	ApprovedAt      *time.Time `json:"approved_at,omitempty"`
+	RejectionReason string     `gorm:"size:500"                          json:"rejection_reason,omitempty"`
+	ScheduledAt     *time.Time `gorm:"index"                             json:"scheduled_at,omitempty"`
+	Total           int        `gorm:"not null;default:0"                json:"total"`
+	Sent            int        `gorm:"not null;default:0"                json:"sent"`
+	Failed          int        `gorm:"not null;default:0"                json:"failed"`
+	DelayMin        int        `gorm:"not null;default:5"                json:"delay_min"`
+	DelayMax        int        `gorm:"not null;default:15"               json:"delay_max"`
 }
 
 // TableName overrides the default GORM table name.

@@ -3,6 +3,7 @@ package user
 import (
 	"errors"
 	"fmt"
+	"time"
 
 	"gorm.io/gorm"
 )
@@ -118,5 +119,29 @@ func (r *Repository) EmailExists(email string, excludeID uint) (bool, error) {
 	return count > 0, nil
 }
 
+// FindNextAvailableCS finds the next online CS user for round-robin assignment.
+func (r *Repository) FindNextAvailableCS() (*User, error) {
+	var u User
+	err := r.db.Where("role = ? AND presence_status = ? AND is_active = ?", RoleCS, "online", true).
+		Order("last_assigned_at ASC, id ASC").
+		First(&u).Error
+	if err != nil {
+		return nil, err
+	}
+	return &u, nil
+}
+
+// UpdatePresence updates the user's presence status.
+func (r *Repository) UpdatePresence(id uint, status string) error {
+	return r.db.Model(&User{}).Where("id = ?", id).Update("presence_status", status).Error
+}
+
+// TouchLastAssignedAt updates the last_assigned_at timestamp to now.
+func (r *Repository) TouchLastAssignedAt(id uint) error {
+	now := time.Now()
+	return r.db.Model(&User{}).Where("id = ?", id).Update("last_assigned_at", &now).Error
+}
+
 // Sentinel errors
 var ErrEmailTaken = errors.New("email is already in use")
+

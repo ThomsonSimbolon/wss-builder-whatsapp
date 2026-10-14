@@ -233,3 +233,24 @@ func (r *Repository) FindLastInboundMessage(conversationID uint) (*Message, erro
 	}
 	return &m, nil
 }
+
+// GetRecentMessages retrieves the most recent messages for AI analysis, in chronological order.
+func (r *Repository) GetRecentMessages(conversationID uint, limit int) ([]Message, error) {
+	var msgs []Message
+	if limit <= 0 {
+		limit = 30
+	}
+	err := r.db.Where("conversation_id = ?", conversationID).
+		Order("created_at DESC").
+		Limit(limit).
+		Find(&msgs).Error
+	if err != nil {
+		return nil, fmt.Errorf("inbox.repository: get recent messages: %w", err)
+	}
+
+	// Reverse to chronological order (oldest to newest)
+	for i, j := 0, len(msgs)-1; i < j; i, j = i+1, j-1 {
+		msgs[i], msgs[j] = msgs[j], msgs[i]
+	}
+	return msgs, nil
+}

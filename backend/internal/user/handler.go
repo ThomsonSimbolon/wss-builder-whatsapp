@@ -27,13 +27,13 @@ type createUserRequest struct {
 	Name     string `json:"name"     binding:"required,min=2,max=255"`
 	Email    string `json:"email"    binding:"required,email"`
 	Password string `json:"password" binding:"required,min=8"`
-	Role     string `json:"role"     binding:"required,oneof=admin cs marketing hrd"`
+	Role     string `json:"role"     binding:"required,oneof=admin cs marketing hrd supervisor"`
 }
 
 type updateUserRequest struct {
 	Name     *string `json:"name"      binding:"omitempty,min=2,max=255"`
 	Email    *string `json:"email"     binding:"omitempty,email"`
-	Role     *string `json:"role"      binding:"omitempty,oneof=admin cs marketing hrd"`
+	Role     *string `json:"role"      binding:"omitempty,oneof=admin cs marketing hrd supervisor"`
 	IsActive *bool   `json:"is_active"`
 }
 
@@ -45,17 +45,22 @@ type updateProfileRequest struct {
 	Name string `json:"name" binding:"required,min=2,max=255"`
 }
 
+type updatePresenceRequest struct {
+	Status string `json:"status" binding:"required,oneof=online away busy offline"`
+}
+
 // UserResponse defines the client-facing user payload with lowercase 'id' properties.
 type UserResponse struct {
-	ID          uint   `json:"id"`
-	Name        string `json:"name"`
-	Email       string `json:"email"`
-	Role        string `json:"role"`
-	IsActive    bool   `json:"is_active"`
-	LastLoginAt string `json:"last_login_at,omitempty"`
-	TeamID      *uint  `json:"team_id,omitempty"`
-	CreatedAt   string `json:"createdAt"`
-	UpdatedAt   string `json:"updatedAt"`
+	ID             uint   `json:"id"`
+	Name           string `json:"name"`
+	Email          string `json:"email"`
+	Role           string `json:"role"`
+	IsActive       bool   `json:"is_active"`
+	PresenceStatus string `json:"presence_status"`
+	LastLoginAt    string `json:"last_login_at,omitempty"`
+	TeamID         *uint  `json:"team_id,omitempty"`
+	CreatedAt      string `json:"createdAt"`
+	UpdatedAt      string `json:"updatedAt"`
 }
 
 func toUserResponse(u *User) UserResponse {
@@ -64,16 +69,22 @@ func toUserResponse(u *User) UserResponse {
 		lastLogin = u.LastLoginAt.Format("2006-01-02T15:04:05Z07:00")
 	}
 
+	presence := u.PresenceStatus
+	if presence == "" {
+		presence = "offline"
+	}
+
 	return UserResponse{
-		ID:          u.ID,
-		Name:        u.Name,
-		Email:       u.Email,
-		Role:        u.Role,
-		IsActive:    u.IsActive,
-		LastLoginAt: lastLogin,
-		TeamID:      u.TeamID,
-		CreatedAt:   u.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
-		UpdatedAt:   u.UpdatedAt.Format("2006-01-02T15:04:05Z07:00"),
+		ID:             u.ID,
+		Name:           u.Name,
+		Email:          u.Email,
+		Role:           u.Role,
+		IsActive:       u.IsActive,
+		PresenceStatus: presence,
+		LastLoginAt:    lastLogin,
+		TeamID:         u.TeamID,
+		CreatedAt:      u.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
+		UpdatedAt:      u.UpdatedAt.Format("2006-01-02T15:04:05Z07:00"),
 	}
 }
 
@@ -363,13 +374,47 @@ func (h *Handler) UpdateMe(c *gin.Context) {
 	response.Success(c, toUserResponse(u))
 }
 
+// UpdateMyPresence godoc
+// @Summary     Update My Presence
+// @Description Update the authenticated user's presence status (online, away, busy, offline).
+// @Tags        users
+// @Security    BearerAuth
+// @Accept      json
+// @Produce     json
+// @Param       body body updatePresenceRequest true "Presence status"
+// @Success     200 {object} UserResponse
+// @Router      /users/me/presence [put]
+func (h *Handler) UpdateMyPresence(c *gin.Context) {
+	id := middleware.GetUserID(c)
+
+	var req updatePresenceRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.ValidationError(c, validator.ExtractErrors(err))
+		return
+	}
+
+	if err := h.svc.UpdatePresence(id, req.Status); err != nil {
+		response.BadRequest(c, err.Error())
+		return
+	}
+
+	u, err := h.svc.GetByID(id)
+	if err != nil {
+		response.InternalError(c)
+		return
+	}
+
+	response.Success(c, toUserResponse(u))
+}
+
 // RegisterRoutes registers all user management routes.
 func (h *Handler) RegisterRoutes(rg *gin.RouterGroup, authMW gin.HandlerFunc, adminOnly gin.HandlerFunc, adminOrHrd gin.HandlerFunc) {
 	users := rg.Group("/users", authMW)
 	{
-		// Self-service routes (Admin & CS)
+		// Self-service routes (Admin, CS, Marketing, HRD)
 		users.GET("/me", h.GetMe)
 		users.PUT("/me", h.UpdateMe)
+		users.PUT("/me/presence", h.UpdateMyPresence)
 
 		// List users allowed for Admin and HRD (for team assignment and evaluations)
 		users.GET("", adminOrHrd, h.List)

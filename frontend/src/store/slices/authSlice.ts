@@ -4,8 +4,9 @@ export type AppUser = {
   id: number;
   name: string;
   email: string;
-  role: 'admin' | 'cs' | 'marketing' | 'hrd';
+  role: 'admin' | 'supervisor' | 'cs' | 'marketing' | 'hrd';
   is_active: boolean;
+  presence_status?: 'online' | 'away' | 'busy' | 'offline';
 };
 
 type AuthState = {
@@ -70,6 +71,15 @@ const authSlice = createSlice({
       state.user            = null;
       state.isBootstrapping = false;
       clearStoredSession();
+    },
+
+    setPresenceStatus(state, action: PayloadAction<'online' | 'away' | 'busy' | 'offline'>) {
+      if (state.user) {
+        state.user.presence_status = action.payload;
+        if (state.accessToken) {
+          writeSession(state.accessToken, state.user, state.refreshToken ?? undefined);
+        }
+      }
     },
   },
 });

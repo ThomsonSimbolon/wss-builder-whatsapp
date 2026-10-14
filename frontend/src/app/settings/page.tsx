@@ -5,7 +5,7 @@ import {
   Settings, Globe, Moon, Sun, Key, Webhook,
   FileText, Copy, Trash2, Check, RefreshCw,
   AlertTriangle, Users, Database, ShieldAlert,
-  ArrowRight, Shield, Loader2
+  ArrowRight, Shield, Loader2, Clock, Zap, CheckCircle2
 } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { DashboardShell } from '@/components/layout/DashboardShell';
@@ -19,7 +19,14 @@ import {
   useGetWebhookQuery,
   useUpdateWebhookMutation,
   useTestWebhookMutation,
-  useGetAuditLogsQuery
+  useGetAuditLogsQuery,
+  useGetBusinessHoursQuery,
+  useUpdateBusinessHoursMutation,
+  useTestBusinessHoursMutation,
+  useGetAutoAssignmentQuery,
+  useUpdateAutoAssignmentMutation,
+  type BusinessHourSetting,
+  type AutoAssignmentSetting
 } from '@/store/api/settingsApi';
 import { useGetUsersQuery } from '@/store/api/userApi';
 import Link from 'next/link';
@@ -29,6 +36,8 @@ import { getFriendlyErrorMessage } from '@/utils/friendlyError';
 const dict = {
   id: {
     general: "Umum",
+    businessHours: "Jam Kerja & Auto-Reply",
+    autoAssignment: "Distribusi Chat CS",
     usersAndRoles: "Staf & Peran",
     apiAndWebhook: "API & Webhook",
     auditLogs: "Audit Log",
@@ -64,6 +73,8 @@ const dict = {
   },
   en: {
     general: "General",
+    businessHours: "Business Hours & Auto-Reply",
+    autoAssignment: "CS Auto-Assignment",
     usersAndRoles: "Users & Roles",
     apiAndWebhook: "API & Webhook",
     auditLogs: "Audit Logs",
@@ -99,7 +110,7 @@ const dict = {
   }
 };
 
-type ActiveTab = 'general' | 'users' | 'api' | 'audit';
+type ActiveTab = 'general' | 'business_hours' | 'auto_assignment' | 'users' | 'api' | 'audit';
 
 export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('general');
@@ -167,6 +178,28 @@ export default function SettingsPage() {
               <span>{t.general}</span>
             </button>
             <button
+              onClick={() => setActiveTab('business_hours')}
+              className={`flex items-center gap-2 rounded-lg px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium transition-all duration-200 outline-none touch-manipulation ${
+                activeTab === 'business_hours'
+                  ? 'bg-white text-accent shadow-xs scale-[1.02]'
+                  : 'text-ink/65 hover:text-ink hover:bg-white/45'
+              }`}
+            >
+              <Clock size={15} className={activeTab === 'business_hours' ? 'text-accent' : 'text-ink/45'} />
+              <span>{t.businessHours}</span>
+            </button>
+            <button
+              onClick={() => setActiveTab('auto_assignment')}
+              className={`flex items-center gap-2 rounded-lg px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium transition-all duration-200 outline-none touch-manipulation ${
+                activeTab === 'auto_assignment'
+                  ? 'bg-white text-accent shadow-xs scale-[1.02]'
+                  : 'text-ink/65 hover:text-ink hover:bg-white/45'
+              }`}
+            >
+              <Zap size={15} className={activeTab === 'auto_assignment' ? 'text-accent' : 'text-ink/45'} />
+              <span>{t.autoAssignment}</span>
+            </button>
+            <button
               onClick={() => setActiveTab('users')}
               className={`flex items-center gap-2 rounded-lg px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium transition-all duration-200 outline-none touch-manipulation ${
                 activeTab === 'users'
@@ -212,6 +245,8 @@ export default function SettingsPage() {
                 onThemeChange={handleThemeChange}
               />
             )}
+            {activeTab === 'business_hours' && <BusinessHoursTab t={t} lang={lang} />}
+            {activeTab === 'auto_assignment' && <AutoAssignmentTab t={t} lang={lang} />}
             {activeTab === 'users' && <UsersTab t={t} />}
             {activeTab === 'api' && <ApiWebhookTab t={t} />}
             {activeTab === 'audit' && <AuditLogsTab t={t} />}
@@ -791,3 +826,402 @@ function AuditLogsTab({ t }: { t: typeof dict['id'] }) {
     </div>
   );
 }
+
+// ─── BUSINESS HOURS TAB ───────────────────────────────────────────────────────
+function BusinessHoursTab({ t, lang }: { t: typeof dict['id']; lang: 'id' | 'en' }) {
+  const { data: bhRes, isLoading } = useGetBusinessHoursQuery();
+  const [updateBH, { isLoading: isSaving }] = useUpdateBusinessHoursMutation();
+  const [testBH, { isLoading: isTesting, data: testRes }] = useTestBusinessHoursMutation();
+
+  const [form, setForm] = useState<Partial<BusinessHourSetting>>({});
+  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (bhRes?.data) {
+      setForm(bhRes.data);
+    }
+  }, [bhRes]);
+
+  async function handleSave(e: React.FormEvent) {
+    e.preventDefault();
+    setNotice(null);
+    setError(null);
+    try {
+      await updateBH(form).unwrap();
+      setNotice(lang === 'id' ? 'Jadwal jam kerja & pesan auto-reply berhasil disimpan.' : 'Business hours & auto-reply settings saved successfully.');
+    } catch (err) {
+      setError(getFriendlyErrorMessage(err));
+    }
+  }
+
+  async function handleTest() {
+    setNotice(null);
+    setError(null);
+    try {
+      await testBH().unwrap();
+    } catch (err) {
+      setError(getFriendlyErrorMessage(err));
+    }
+  }
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center p-12 text-sm text-ink/50">
+        <Loader2 className="animate-spin mr-2" size={18} />
+        {lang === 'id' ? 'Memuat konfigurasi jam kerja...' : 'Loading business hours...'}
+      </div>
+    );
+  }
+
+  type DayScheduleConfig = {
+    name: string;
+    enabledKey: keyof BusinessHourSetting;
+    startKey: keyof BusinessHourSetting;
+    endKey: keyof BusinessHourSetting;
+  };
+
+  const dayRows: DayScheduleConfig[] = [
+    { name: lang === 'id' ? 'Senin' : 'Monday', enabledKey: 'monday_enabled', startKey: 'monday_start', endKey: 'monday_end' },
+    { name: lang === 'id' ? 'Selasa' : 'Tuesday', enabledKey: 'tuesday_enabled', startKey: 'tuesday_start', endKey: 'tuesday_end' },
+    { name: lang === 'id' ? 'Rabu' : 'Wednesday', enabledKey: 'wednesday_enabled', startKey: 'wednesday_start', endKey: 'wednesday_end' },
+    { name: lang === 'id' ? 'Kamis' : 'Thursday', enabledKey: 'thursday_enabled', startKey: 'thursday_start', endKey: 'thursday_end' },
+    { name: lang === 'id' ? 'Jumat' : 'Friday', enabledKey: 'friday_enabled', startKey: 'friday_start', endKey: 'friday_end' },
+    { name: lang === 'id' ? 'Sabtu' : 'Saturday', enabledKey: 'saturday_enabled', startKey: 'saturday_start', endKey: 'saturday_end' },
+    { name: lang === 'id' ? 'Minggu' : 'Sunday', enabledKey: 'sunday_enabled', startKey: 'sunday_start', endKey: 'sunday_end' },
+  ];
+
+  return (
+    <form onSubmit={handleSave} className="flex flex-col gap-6">
+      <div className="flex flex-col gap-1 border-b border-line pb-4">
+        <h3 className="text-base font-bold text-ink flex items-center gap-2">
+          <Clock size={18} className="text-accent" />
+          {lang === 'id' ? 'Jadwal Jam Kerja & Pesan Otomatis (Out of Office)' : 'Business Hours & Out of Office Auto-Reply'}
+        </h3>
+        <p className="text-xs text-ink/60">
+          {lang === 'id'
+            ? 'Atur jadwal jam operasional tim Anda. Pesan auto-reply akan otomatis terkirim saat pelanggan menghubungi di luar jam kerja ini.'
+            : 'Set your team operating hours. Auto-reply will automatically respond when customers message outside these hours.'}
+        </p>
+      </div>
+
+      {notice && (
+        <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-3 text-xs font-medium text-emerald-800 flex items-center gap-2">
+          <CheckCircle2 size={16} className="text-emerald-600 shrink-0" />
+          {notice}
+        </div>
+      )}
+      {error && (
+        <div className="rounded-lg bg-red-50 border border-red-200 p-3 text-xs font-medium text-red-800 flex items-center gap-2">
+          <AlertTriangle size={16} className="text-red-600 shrink-0" />
+          {error}
+        </div>
+      )}
+
+      {/* Main Master Switches */}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="rounded-xl border border-line bg-surface/40 p-4 flex items-center justify-between">
+          <div>
+            <span className="text-sm font-bold text-ink block">{lang === 'id' ? 'Status Auto-Reply' : 'Auto-Reply Status'}</span>
+            <span className="text-xs text-ink/50">{lang === 'id' ? 'Kirim pesan otomatis saat di luar jam kerja' : 'Send auto-reply when outside hours'}</span>
+          </div>
+          <input
+            type="checkbox"
+            checked={!!form.is_auto_reply_active}
+            onChange={(e) => setForm({ ...form, is_auto_reply_active: e.target.checked })}
+            className="h-5 w-5 accent-accent cursor-pointer"
+          />
+        </div>
+
+        <div className="rounded-xl border border-line bg-surface/40 p-4 flex flex-col gap-1">
+          <label className="text-sm font-bold text-ink">{lang === 'id' ? 'Zona Waktu (Timezone)' : 'Timezone'}</label>
+          <input
+            type="text"
+            value={form.timezone || 'Asia/Jakarta'}
+            onChange={(e) => setForm({ ...form, timezone: e.target.value })}
+            className="rounded-md border border-line px-3 py-1.5 text-xs bg-white focus:border-accent focus:outline-none"
+            placeholder="Asia/Jakarta"
+          />
+        </div>
+      </div>
+
+      {/* Weekly Schedule Table */}
+      <div className="flex flex-col gap-3">
+        <h4 className="text-xs font-bold uppercase tracking-wider text-ink/50">
+          {lang === 'id' ? 'Jadwal Jam Kerja Mingguan' : 'Weekly Working Hours'}
+        </h4>
+        <div className="rounded-xl border border-line overflow-hidden">
+          <div className="divide-y divide-line">
+            {dayRows.map((day) => {
+              const isEnabled = !!form[day.enabledKey];
+              const startTime = (form[day.startKey] as string) || '08:30';
+              const endTime = (form[day.endKey] as string) || '17:30';
+
+              return (
+                <div key={day.name} className="flex flex-col sm:flex-row sm:items-center justify-between p-3.5 gap-3 hover:bg-surface/30 transition-colors">
+                  <div className="flex items-center gap-3 w-36 shrink-0">
+                    <input
+                      type="checkbox"
+                      checked={isEnabled}
+                      onChange={(e) => setForm({ ...form, [day.enabledKey]: e.target.checked })}
+                      className="h-4 w-4 accent-accent cursor-pointer"
+                      id={`day-${day.name}`}
+                    />
+                    <label htmlFor={`day-${day.name}`} className="text-sm font-semibold text-ink cursor-pointer">
+                      {day.name}
+                    </label>
+                  </div>
+
+                  {isEnabled ? (
+                    <div className="flex items-center gap-2 text-xs">
+                      <span className="text-ink/50">{lang === 'id' ? 'Buka:' : 'Open:'}</span>
+                      <input
+                        type="time"
+                        value={startTime}
+                        onChange={(e) => setForm({ ...form, [day.startKey]: e.target.value })}
+                        className="rounded border border-line bg-white px-2 py-1 text-xs font-medium focus:border-accent focus:outline-none"
+                      />
+                      <span className="text-ink/40">—</span>
+                      <span className="text-ink/50">{lang === 'id' ? 'Tutup:' : 'Close:'}</span>
+                      <input
+                        type="time"
+                        value={endTime}
+                        onChange={(e) => setForm({ ...form, [day.endKey]: e.target.value })}
+                        className="rounded border border-line bg-white px-2 py-1 text-xs font-medium focus:border-accent focus:outline-none"
+                      />
+                    </div>
+                  ) : (
+                    <span className="text-xs font-semibold text-ink/40 italic">
+                      {lang === 'id' ? 'Libur / Tutup' : 'Closed / Off'}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* Out of Office Message Template */}
+      <div className="flex flex-col gap-2">
+        <label className="text-sm font-bold text-ink">
+          {lang === 'id' ? 'Teks Pesan Balasan Otomatis (Out of Office)' : 'Out of Office Message Template'}
+        </label>
+        <textarea
+          rows={3}
+          value={form.out_of_office_message || ''}
+          onChange={(e) => setForm({ ...form, out_of_office_message: e.target.value })}
+          className="rounded-lg border border-line p-3 text-sm bg-white focus:border-accent focus:outline-none leading-relaxed"
+          placeholder="Halo! Terima kasih telah menghubungi kami. Saat ini kami sedang berada di luar jam operasional..."
+        />
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between text-xs text-ink/50 gap-2">
+          <span>{lang === 'id' ? 'Jeda Anti-Spam (Cooldown):' : 'Anti-Spam Cooldown:'}</span>
+          <div className="flex items-center gap-2">
+            <input
+              type="number"
+              min={10}
+              max={1440}
+              value={form.cooldown_minutes || 360}
+              onChange={(e) => setForm({ ...form, cooldown_minutes: Number(e.target.value) })}
+              className="w-20 rounded border border-line px-2 py-1 text-xs bg-white text-right"
+            />
+            <span>{lang === 'id' ? 'menit (default: 360 mnt / 6 jam)' : 'minutes (default: 360 min)'}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Action Buttons & Simulation Test */}
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-3 border-t border-line">
+        <button
+          type="button"
+          onClick={handleTest}
+          disabled={isTesting}
+          className="flex items-center justify-center gap-2 rounded-lg border border-line bg-surface/70 px-4 py-2.5 text-xs font-bold text-ink/75 hover:bg-surface hover:text-ink transition-colors"
+        >
+          {isTesting ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
+          {lang === 'id' ? 'Uji Simulasi Jam Kerja Sekarang' : 'Test Business Hours Status Now'}
+        </button>
+
+        <button
+          type="submit"
+          disabled={isSaving}
+          className="flex items-center justify-center gap-2 rounded-lg bg-accent px-6 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-accent/90 transition-colors disabled:opacity-50"
+        >
+          {isSaving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
+          {t.saveSettings}
+        </button>
+      </div>
+
+      {/* Test Simulation Result Drawer / Banner */}
+      {testRes?.data && (
+        <div className={`rounded-xl border p-4 text-xs flex flex-col gap-1.5 transition-all animate-in fade-in ${
+          testRes.data.is_within_hours
+            ? 'bg-emerald-50/80 border-emerald-200 text-emerald-900'
+            : 'bg-amber-50/80 border-amber-200 text-amber-900'
+        }`}>
+          <div className="flex items-center gap-2 font-bold text-sm">
+            <span className={`h-2.5 w-2.5 rounded-full ${testRes.data.is_within_hours ? 'bg-emerald-500' : 'bg-amber-500 animate-pulse'}`} />
+            {testRes.data.is_within_hours
+              ? (lang === 'id' ? 'STATUS SAAT INI: DALAM JAM OPERASIONAL' : 'CURRENT STATUS: WITHIN BUSINESS HOURS')
+              : (lang === 'id' ? 'STATUS SAAT INI: DI LUAR JAM OPERASIONAL (Auto-Reply Aktif)' : 'CURRENT STATUS: OUTSIDE BUSINESS HOURS (Auto-Reply Active)')}
+          </div>
+          <p className="text-[11px] opacity-80">
+            Waktu Server: {new Date(testRes.data.server_time).toLocaleString('id-ID', { dateStyle: 'full', timeStyle: 'medium' })}
+          </p>
+          {!testRes.data.is_within_hours && testRes.data.out_of_office_message && (
+            <div className="mt-1 rounded-lg bg-white/70 p-2.5 border border-amber-200/60 font-mono text-[11px]">
+              "{testRes.data.out_of_office_message}"
+            </div>
+          )}
+        </div>
+      )}
+    </form>
+  );
+}
+
+// ─── AUTO ASSIGNMENT TAB ──────────────────────────────────────────────────────
+function AutoAssignmentTab({ t, lang }: { t: typeof dict['id']; lang: 'id' | 'en' }) {
+  const { data: aaRes, isLoading } = useGetAutoAssignmentQuery();
+  const [updateAA, { isLoading: isSaving }] = useUpdateAutoAssignmentMutation();
+
+  const [enabled, setEnabled] = useState(true);
+  const [strategy, setStrategy] = useState('round_robin');
+  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (aaRes?.data) {
+      setEnabled(aaRes.data.is_enabled);
+      setStrategy(aaRes.data.strategy || 'round_robin');
+    }
+  }, [aaRes]);
+
+  async function handleSave(e: React.FormEvent) {
+    e.preventDefault();
+    setNotice(null);
+    setError(null);
+    try {
+      await updateAA({ is_enabled: enabled, strategy }).unwrap();
+      setNotice(lang === 'id' ? 'Pengaturan distribusi chat CS berhasil disimpan.' : 'Auto-assignment settings saved successfully.');
+    } catch (err) {
+      setError(getFriendlyErrorMessage(err));
+    }
+  }
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center p-12 text-sm text-ink/50">
+        <Loader2 className="animate-spin mr-2" size={18} />
+        {lang === 'id' ? 'Memuat pengaturan distribusi...' : 'Loading auto assignment...'}
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={handleSave} className="flex flex-col gap-6 max-w-2xl">
+      <div className="flex flex-col gap-1 border-b border-line pb-4">
+        <h3 className="text-base font-bold text-ink flex items-center gap-2">
+          <Zap size={18} className="text-accent" />
+          {lang === 'id' ? 'Distribusi Chat Otomatis (Auto-Assignment)' : 'Customer Chat Auto-Assignment'}
+        </h3>
+        <p className="text-xs text-ink/60">
+          {lang === 'id'
+            ? 'Secara otomatis membagikan percakapan pelanggan baru kepada agen Customer Service yang berstatus ONLINE.'
+            : 'Automatically assign incoming customer chats to ONLINE Customer Service agents.'}
+        </p>
+      </div>
+
+      {notice && (
+        <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-3 text-xs font-medium text-emerald-800 flex items-center gap-2">
+          <CheckCircle2 size={16} className="text-emerald-600 shrink-0" />
+          {notice}
+        </div>
+      )}
+      {error && (
+        <div className="rounded-lg bg-red-50 border border-red-200 p-3 text-xs font-medium text-red-800 flex items-center gap-2">
+          <AlertTriangle size={16} className="text-red-600 shrink-0" />
+          {error}
+        </div>
+      )}
+
+      {/* Switch Toggle */}
+      <div className="rounded-xl border border-line bg-surface/40 p-4 flex items-center justify-between">
+        <div>
+          <span className="text-sm font-bold text-ink block">
+            {lang === 'id' ? 'Aktifkan Pembagian Chat Otomatis' : 'Enable Auto-Assignment'}
+          </span>
+          <span className="text-xs text-ink/50">
+            {lang === 'id'
+              ? 'Jika nonaktif, chat baru akan tetap masuk antrean Unassigned'
+              : 'If disabled, new chats remain in the Unassigned queue'}
+          </span>
+        </div>
+        <input
+          type="checkbox"
+          checked={enabled}
+          onChange={(e) => setEnabled(e.target.checked)}
+          className="h-5 w-5 accent-accent cursor-pointer"
+        />
+      </div>
+
+      {/* Strategy Selector */}
+      <div className="flex flex-col gap-2">
+        <label className="text-sm font-bold text-ink">
+          {lang === 'id' ? 'Metode / Strategi Pembagian' : 'Distribution Strategy'}
+        </label>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className={`cursor-pointer rounded-xl border p-3.5 flex flex-col gap-1 transition-all ${
+            strategy === 'round_robin'
+              ? 'border-accent bg-accent/5 ring-1 ring-accent'
+              : 'border-line bg-white hover:bg-surface/50'
+          }`}>
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-ink flex items-center gap-1.5">
+                <RefreshCw size={13} className="text-accent" />
+                Round-Robin (Bergantian)
+              </span>
+              <input
+                type="radio"
+                name="strategy"
+                value="round_robin"
+                checked={strategy === 'round_robin'}
+                onChange={(e) => setStrategy(e.target.value)}
+                className="accent-accent cursor-pointer"
+              />
+            </div>
+            <p className="text-[11px] text-ink/60 mt-1">
+              {lang === 'id'
+                ? 'Chat dibagikan bergantian secara merata antar agen CS yang berstatus Online.'
+                : 'Chats are distributed equally in turn among online CS agents.'}
+            </p>
+          </label>
+        </div>
+      </div>
+
+      {/* Logic Guide Banner */}
+      <div className="rounded-xl border border-line/80 bg-surface/30 p-4 text-xs flex flex-col gap-1.5">
+        <span className="font-bold text-ink flex items-center gap-1.5">
+          <Shield size={14} className="text-accent" />
+          {lang === 'id' ? 'Aturan Kerja Algoritma Auto-Assign:' : 'Auto-Assign Logic Rules:'}
+        </span>
+        <ul className="list-disc list-inside text-ink/70 text-[11px] space-y-1">
+          <li>Hanya agen dengan role <strong>Customer Service (CS)</strong> yang berstatus <strong>Online</strong> yang akan menerima limpahan chat.</li>
+          <li>Agen yang sedang berstatus <strong>Istirahat (Away)</strong>, <strong>Sibuk (Busy)</strong>, atau <strong>Offline</strong> otomatis dilewati oleh sistem.</li>
+          <li>Pelanggan lama yang sudah memiliki CS penanggung jawab tetap akan dihubungkan ke CS tersebut.</li>
+        </ul>
+      </div>
+
+      <div className="flex justify-end pt-3 border-t border-line">
+        <button
+          type="submit"
+          disabled={isSaving}
+          className="flex items-center justify-center gap-2 rounded-lg bg-accent px-6 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-accent/90 transition-colors disabled:opacity-50"
+        >
+          {isSaving ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
+          {t.saveSettings}
+        </button>
+      </div>
+    </form>
+  );
+}
+

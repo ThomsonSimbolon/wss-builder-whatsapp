@@ -9,6 +9,8 @@ import (
 
 	"github.com/hibiken/asynq"
 	"github.com/wss-builder/backend/internal/contact"
+	"github.com/wss-builder/backend/internal/settings"
+	"github.com/wss-builder/backend/internal/user"
 	"github.com/wss-builder/backend/internal/worker/tasks"
 	"github.com/wss-builder/backend/pkg/logger"
 	"github.com/wss-builder/backend/pkg/sse"
@@ -17,11 +19,26 @@ import (
 	"gorm.io/gorm"
 )
 
+// BusinessHoursChecker checks business hours and auto-reply config.
+type BusinessHoursChecker interface {
+	IsWithinBusinessHours(t time.Time) (bool, string, error)
+	GetBusinessHours() (*settings.BusinessHourSetting, error)
+	GetAutoAssignment() (*settings.AutoAssignmentSetting, error)
+}
+
+// CSAssigner picks and updates available CS agents.
+type CSAssigner interface {
+	FindNextAvailableCS() (*user.User, error)
+	TouchLastAssignedAt(id uint) error
+}
+
 // Service contains business logic for the shared inbox and conversations.
 type Service struct {
 	repo        *Repository
 	contactSvc  *contact.Service
 	asynqClient *asynq.Client
+	settingsSvc BusinessHoursChecker
+	userSvc     CSAssigner
 }
 
 // NewService creates a new inbox service.
@@ -31,6 +48,16 @@ func NewService(repo *Repository, contactSvc *contact.Service, asynqClient *asyn
 		contactSvc:  contactSvc,
 		asynqClient: asynqClient,
 	}
+}
+
+// SetSettingsService injects the settings service.
+func (s *Service) SetSettingsService(svc BusinessHoursChecker) {
+	s.settingsSvc = svc
+}
+
+// SetUserService injects the user service for assignment.
+func (s *Service) SetUserService(svc CSAssigner) {
+	s.userSvc = svc
 }
 
 // ─── DTOs ─────────────────────────────────────────────────────────────────────
@@ -111,6 +138,16 @@ func (s *Service) Assign(conversationID uint, csUserID uint) (*Conversation, err
 	if err := s.repo.UpdateConversation(conv); err != nil {
 		return nil, fmt.Errorf("inbox.service: assign: update: %w", err)
 	}
+
+	if s.userSvc != nil && csUserID > 0 {
+		_ = s.userSvc.TouchLastAssignedAt(csUserID)
+	}
+
+	sse.PublishGlobal("conversation:assigned", map[string]interface{}{
+		"conversation_id": conv.ID,
+		"assigned_to":     conv.AssignedTo,
+		"status":          conv.Status,
+	})
 
 	return conv, nil
 }
@@ -288,6 +325,69 @@ func (s *Service) ProcessInboundMessage(ctx context.Context, payload tasks.Inbou
 	}
 
 	_ = s.repo.UpdateLastMessageAt(conv.ID, msgTime, true)
+
+	// Auto-assign to online CS if conversation is unassigned
+	if conv.Status == ConvStatusUnassigned && conv.AssignedTo == nil && s.settingsSvc != nil && s.userSvc != nil {
+		if aa, err := s.settingsSvc.GetAutoAssignment(); err == nil && aa.IsEnabled {
+			if cs, err := s.userSvc.FindNextAvailableCS(); err == nil && cs != nil {
+				conv.AssignedTo = &cs.ID
+				conv.Status = ConvStatusAssigned
+				if err := s.repo.UpdateConversation(conv); err == nil {
+					_ = s.userSvc.TouchLastAssignedAt(cs.ID)
+					logger.Info("inbox.service: auto-assigned conversation",
+						zap.Uint("conversation_id", conv.ID),
+						zap.Uint("cs_id", cs.ID),
+						zap.String("cs_name", cs.Name),
+					)
+				}
+			}
+		}
+	}
+
+	// Check Business Hours and trigger Out-of-Office Auto-Reply if applicable
+	if s.settingsSvc != nil {
+		withinHours, outOfOfficeMsg, err := s.settingsSvc.IsWithinBusinessHours(time.Now())
+		if err == nil && !withinHours && strings.TrimSpace(outOfOfficeMsg) != "" {
+			cooldownMinutes := 360 // default 6 hours
+			if bh, err := s.settingsSvc.GetBusinessHours(); err == nil && bh != nil && bh.CooldownMinutes > 0 {
+				cooldownMinutes = bh.CooldownMinutes
+			}
+
+			shouldReply := conv.LastAutoRepliedAt == nil || time.Since(*conv.LastAutoRepliedAt) >= time.Duration(cooldownMinutes)*time.Minute
+			if shouldReply {
+				now := time.Now()
+				conv.LastAutoRepliedAt = &now
+				_ = s.repo.UpdateConversation(conv)
+
+				// Create outbound auto-reply message in queued status
+				autoReplyMsg := &Message{
+					ConversationID: conv.ID,
+					Direction:      MsgDirectionOutbound,
+					Type:           MsgTypeText,
+					Body:           outOfOfficeMsg,
+					Status:         MsgStatusQueued,
+				}
+				if err := s.repo.CreateMessage(autoReplyMsg); err == nil {
+					recipientJID := conv.WaID
+					if recipientJID == "" {
+						cleanUser := strings.TrimPrefix(phone, "+")
+						recipientJID = cleanUser + "@s.whatsapp.net"
+					}
+					_ = tasks.EnqueueOutboundMessage(s.asynqClient, tasks.OutboundPayload{
+						DeviceID:     payload.DeviceID,
+						RecipientJID: recipientJID,
+						MessageID:    autoReplyMsg.ID,
+						Type:         MsgTypeText,
+						Body:         outOfOfficeMsg,
+					})
+					logger.Info("inbox.service: triggered out-of-office auto-reply",
+						zap.Uint("conversation_id", conv.ID),
+						zap.String("recipient", recipientJID),
+					)
+				}
+			}
+		}
+	}
 
 	// Broadcast live SSE event to all connected dashboard and inbox clients
 	sse.PublishGlobal("message:inbound", map[string]interface{}{

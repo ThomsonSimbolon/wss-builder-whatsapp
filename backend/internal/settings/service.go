@@ -258,3 +258,101 @@ func LogActivityGlobal(ctx context.Context, userID uint, email, action, target, 
 		GlobalService.LogActivity(userID, email, action, target, ip, ua)
 	}
 }
+
+// ── Business Hours Logic ─────────────────────────────────────────────────────
+
+// GetBusinessHours returns current business hours settings.
+func (s *Service) GetBusinessHours() (*BusinessHourSetting, error) {
+	return s.repo.GetBusinessHours()
+}
+
+// UpdateBusinessHours saves updated business hours configuration.
+func (s *Service) UpdateBusinessHours(bh *BusinessHourSetting) error {
+	return s.repo.SaveBusinessHours(bh)
+}
+
+// IsWithinBusinessHours checks whether the given time falls within configured working hours.
+// If outside business hours and auto-reply is active, returns (false, outOfOfficeMessage, nil).
+// If inside business hours or auto-reply is inactive, returns (true, "", nil).
+func (s *Service) IsWithinBusinessHours(t time.Time) (bool, string, error) {
+	bh, err := s.repo.GetBusinessHours()
+	if err != nil {
+		return true, "", err
+	}
+
+	if !bh.IsAutoReplyActive {
+		return true, "", nil
+	}
+
+	tz := bh.Timezone
+	if tz == "" {
+		tz = "Asia/Jakarta"
+	}
+	loc, err := time.LoadLocation(tz)
+	if err != nil {
+		loc = time.FixedZone("WIB", 7*3600)
+	}
+
+	local := t.In(loc)
+	weekday := local.Weekday()
+	currentHM := local.Format("15:04")
+
+	var enabled bool
+	var start, end string
+
+	switch weekday {
+	case time.Sunday:
+		enabled = bh.SundayEnabled
+		start = bh.SundayStart
+		end = bh.SundayEnd
+	case time.Monday:
+		enabled = bh.MondayEnabled
+		start = bh.MondayStart
+		end = bh.MondayEnd
+	case time.Tuesday:
+		enabled = bh.TuesdayEnabled
+		start = bh.TuesdayStart
+		end = bh.TuesdayEnd
+	case time.Wednesday:
+		enabled = bh.WednesdayEnabled
+		start = bh.WednesdayStart
+		end = bh.WednesdayEnd
+	case time.Thursday:
+		enabled = bh.ThursdayEnabled
+		start = bh.ThursdayStart
+		end = bh.ThursdayEnd
+	case time.Friday:
+		enabled = bh.FridayEnabled
+		start = bh.FridayStart
+		end = bh.FridayEnd
+	case time.Saturday:
+		enabled = bh.SaturdayEnabled
+		start = bh.SaturdayStart
+		end = bh.SaturdayEnd
+	}
+
+	if !enabled {
+		return false, bh.OutOfOfficeMessage, nil
+	}
+
+	if start != "" && end != "" {
+		if currentHM < start || currentHM >= end {
+			return false, bh.OutOfOfficeMessage, nil
+		}
+	}
+
+	return true, "", nil
+}
+
+// ── Auto Assignment Logic ────────────────────────────────────────────────────
+
+// GetAutoAssignment returns current auto assignment settings.
+func (s *Service) GetAutoAssignment() (*AutoAssignmentSetting, error) {
+	return s.repo.GetAutoAssignment()
+}
+
+// UpdateAutoAssignment saves updated auto assignment settings.
+func (s *Service) UpdateAutoAssignment(aa *AutoAssignmentSetting) error {
+	return s.repo.SaveAutoAssignment(aa)
+}
+

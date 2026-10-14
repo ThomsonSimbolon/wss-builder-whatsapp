@@ -12,6 +12,13 @@ import {
   UserX,
   Users,
   Zap,
+  Sparkles,
+  Bot,
+  X,
+  Copy,
+  Check,
+  Tag,
+  AlertTriangle,
 } from 'lucide-react';
 import { FormEvent, useMemo, useState } from 'react';
 import { PageHeader } from '@/components/common/PageHeader';
@@ -30,12 +37,20 @@ import {
 import { useGetQuickRepliesQuery } from '@/store/api/quickReplyApi';
 import { useGetUsersQuery } from '@/store/api/userApi';
 import { useGetDevicesQuery } from '@/store/api/deviceApi';
+import {
+  useSummarizeChatMutation,
+  useGetSmartRepliesMutation,
+  ChatSummarizeResponse,
+  SmartReplySuggestion,
+} from '@/store/api/aiApi';
 import { InboxSidebarItemSkeleton, ChatMessageListSkeleton } from '@/components/common/Skeleton';
 import { getFriendlyErrorMessage } from '@/utils/friendlyError';
 
 export default function InboxPage() {
   const currentUser = useAppSelector((state) => state.auth.user);
   const isAdmin = currentUser?.role === 'admin';
+  const isSupervisor = currentUser?.role === 'supervisor';
+  const canReassign = isAdmin || isSupervisor;
   const { lang, t: trans } = useTranslation();
 
   // API Queries & Mutations
@@ -54,13 +69,15 @@ export default function InboxPage() {
     // Fallback polling relaxed from 3s to 25s to save 88% database queries in production.
     pollingInterval: 25000,
   });
-  const { data: usersData } = useGetUsersQuery(undefined, { skip: !isAdmin });
+  const { data: usersData } = useGetUsersQuery(undefined, { skip: !canReassign });
   const { data: devicesData } = useGetDevicesQuery();
   const { data: quickRepliesData } = useGetQuickRepliesQuery();
 
   const [sendMessage, { isLoading: sending }] = useSendMessageMutation();
   const [assignConversation, { isLoading: assigning }] = useAssignConversationMutation();
   const [resolveConversation, { isLoading: resolving }] = useResolveConversationMutation();
+  const [summarizeChat, { isLoading: summarizing }] = useSummarizeChatMutation();
+  const [getSmartReplies, { isLoading: loadingSmartReplies }] = useGetSmartRepliesMutation();
 
   // Component States
   const [selectedConvId, setSelectedConvId] = useState<number | null>(null);
@@ -69,6 +86,12 @@ export default function InboxPage() {
   const [isInternalNote, setIsInternalNote] = useState(false);
   const [showQuickReplyPopup, setShowQuickReplyPopup] = useState(false);
   const [quickReplyFilter, setQuickReplyFilter] = useState('');
+
+  // AI Co-Pilot States
+  const [showSummaryModal, setShowSummaryModal] = useState(false);
+  const [summaryData, setSummaryData] = useState<ChatSummarizeResponse | null>(null);
+  const [summaryCopied, setSummaryCopied] = useState(false);
+  const [smartReplies, setSmartReplies] = useState<SmartReplySuggestion[]>([]);
 
   const conversations = conversationsData?.data ?? [];
   const operators = usersData?.data ?? [];
@@ -154,10 +177,57 @@ export default function InboxPage() {
 
   function handleSelectConversation(convId: number) {
     setSelectedConvId(convId);
+    setSmartReplies([]);
+    setSummaryData(null);
     // On mobile, switch to chat view when selecting a conversation
     if (typeof window !== 'undefined' && window.innerWidth < 1024) {
       setMobileView('chat');
     }
+  }
+
+  // AI Co-Pilot Handlers
+  async function handleSummarizeChat() {
+    if (!selectedConvId) return;
+    try {
+      const res = await summarizeChat({
+        conversationId: selectedConvId,
+        language: lang === 'id' ? 'id' : 'en',
+      }).unwrap();
+      setSummaryData(res.data);
+      setShowSummaryModal(true);
+    } catch (err) {
+      alert(getFriendlyErrorMessage(err, lang === 'id' ? 'Gagal menghasilkan ringkasan chat AI.' : 'Failed to generate AI chat summary.', lang));
+    }
+  }
+
+  async function handleFetchSmartReplies() {
+    if (!selectedConvId) return;
+    try {
+      const res = await getSmartReplies({
+        conversationId: selectedConvId,
+        language: lang === 'id' ? 'id' : 'en',
+      }).unwrap();
+      setSmartReplies(res.data.suggestions);
+    } catch (err) {
+      alert(getFriendlyErrorMessage(err, lang === 'id' ? 'Gagal mengambil rekomendasi balasan AI.' : 'Failed to fetch AI smart replies.', lang));
+    }
+  }
+
+  function handleSelectSmartReply(text: string) {
+    setReplyText(text);
+  }
+
+  function handleCopySummaryToNote() {
+    if (!summaryData) return;
+    const actions = (summaryData.action_points || []).map((a, i) => `${i + 1}. ${a}`).join('\n');
+    const note = `[Ringkasan AI Co-Pilot]\nKeluhan: ${summaryData.customer_intent}\nRingkasan: ${summaryData.context_summary}\nTindakan CS:\n${actions}`;
+    setReplyText(note);
+    setIsInternalNote(true);
+    setSummaryCopied(true);
+    setTimeout(() => {
+      setShowSummaryModal(false);
+      setSummaryCopied(false);
+    }, 800);
   }
 
   function handleBackToList() {
@@ -180,7 +250,7 @@ export default function InboxPage() {
 
   return (
     <DashboardShell>
-      <RoleGate allowedRoles={['admin', 'cs']}>
+      <RoleGate allowedRoles={['admin', 'supervisor', 'cs']}>
         <div className="flex flex-col gap-6 h-[calc(100vh-140px)]">
           <PageHeader
             eyebrow={lang === 'id' ? 'Operasional' : 'Operations'}
@@ -486,6 +556,29 @@ export default function InboxPage() {
                     </h2>
                     <p className="text-xs text-ink/50">{selectedConv.phone_number}</p>
                   </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      disabled={summarizing}
+                      onClick={handleSummarizeChat}
+                      className="flex h-8 items-center gap-1 rounded-md border border-purple-200 bg-purple-50/70 px-2 text-xs font-medium text-purple-700 hover:bg-purple-100 disabled:opacity-50"
+                      title={lang === 'id' ? 'Ringkas AI' : 'AI Summary'}
+                    >
+                      {summarizing ? <Loader2 size={12} className="animate-spin text-purple-600" /> : <Sparkles size={12} className="text-purple-600" />}
+                      <span className="hidden sm:inline">{lang === 'id' ? 'Ringkas AI' : 'AI Summary'}</span>
+                    </button>
+                    {selectedConv.status === 'open' ? (
+                      <button
+                        type="button"
+                        disabled={resolving}
+                        onClick={handleResolve}
+                        className="flex h-8 items-center gap-1 rounded-md border border-green-200 px-2 text-xs text-green-700 hover:bg-green-50 disabled:opacity-50"
+                        title={lang === 'id' ? 'Selesaikan' : 'Resolve'}
+                      >
+                        {resolving ? <Loader2 size={12} className="animate-spin" /> : <CheckCircle2 size={12} />}
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
 
                 {/* Messages Bubbles */}
@@ -553,6 +646,49 @@ export default function InboxPage() {
                         ))}
                       </div>
                     ) : null}
+                    {/* AI Smart Replies Suggestions Bar */}
+                    <div className="mb-2 flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+                      <button
+                        type="button"
+                        disabled={loadingSmartReplies}
+                        onClick={handleFetchSmartReplies}
+                        className="shrink-0 flex items-center gap-1.5 rounded-full border border-purple-200 bg-purple-50/80 px-2.5 py-1 text-[11px] font-medium text-purple-700 hover:bg-purple-100 disabled:opacity-50 transition-colors shadow-2xs"
+                        title={lang === 'id' ? 'Minta saran balasan AI Co-Pilot' : 'Ask AI Co-Pilot for smart replies'}
+                      >
+                        {loadingSmartReplies ? (
+                          <Loader2 size={12} className="animate-spin text-purple-600" />
+                        ) : (
+                          <Bot size={12} className="text-purple-600" />
+                        )}
+                        <span>{lang === 'id' ? 'Saran Balasan AI' : 'AI Smart Replies'}</span>
+                      </button>
+
+                      {smartReplies.map((reply, idx) => (
+                        <div
+                          key={`mobile-reply-${idx}`}
+                          onClick={() => handleSelectSmartReply(reply.text)}
+                          className="shrink-0 max-w-[220px] flex items-center gap-1.5 cursor-pointer rounded-full border border-line bg-surface/50 px-2.5 py-1 text-[11px] text-ink/80 hover:bg-accent/10 hover:border-accent hover:text-accent transition-colors truncate"
+                          title={reply.text}
+                        >
+                          <span className="font-semibold text-accent text-[9px] uppercase tracking-wider shrink-0">
+                            {reply.label}
+                          </span>
+                          <span className="truncate">{reply.text}</span>
+                        </div>
+                      ))}
+
+                      {smartReplies.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setSmartReplies([])}
+                          className="shrink-0 h-5 w-5 rounded-full flex items-center justify-center text-ink/40 hover:text-ink hover:bg-surface"
+                          title={lang === 'id' ? 'Tutup saran' : 'Dismiss'}
+                        >
+                          <X size={12} />
+                        </button>
+                      )}
+                    </div>
+
                     <form onSubmit={handleSendMessage} className="flex gap-2 items-end">
                       <div className="flex-1 flex flex-col gap-1">
                         <div className="flex items-center gap-2 px-1">
@@ -616,20 +752,27 @@ export default function InboxPage() {
                     </div>
 
                     <div className="flex items-center gap-2">
-                      {/* CS Assignment */}
-                      {isAdmin ? (
-                        <select
-                          onChange={(e) => handleAssign(e.target.value ? Number(e.target.value) : undefined)}
-                          value={selectedConv.assigned_to ?? ''}
-                          className="h-8 rounded-md border border-line bg-white px-2.5 text-xs text-ink/80 outline-none focus:border-accent"
-                        >
-                          <option value="">{lang === 'id' ? 'Pilih delegasi agen...' : 'Select CS agent...'}</option>
-                          {operators.map((op) => (
-                            <option key={op.id} value={op.id}>
-                              {op.name} ({op.role})
-                            </option>
-                          ))}
-                        </select>
+                      {/* CS Assignment & Supervisor Reassign */}
+                      {canReassign ? (
+                        <div className="flex items-center gap-1.5">
+                          {isSupervisor && (
+                            <span className="hidden sm:inline-block rounded bg-purple-50 px-1.5 py-0.5 text-[10px] font-medium text-purple-700 border border-purple-200">
+                              Supervisor Reassign
+                            </span>
+                          )}
+                          <select
+                            onChange={(e) => handleAssign(e.target.value ? Number(e.target.value) : undefined)}
+                            value={selectedConv.assigned_to ?? ''}
+                            className="h-8 rounded-md border border-line bg-white px-2.5 text-xs text-ink/80 outline-none focus:border-accent"
+                          >
+                            <option value="">{lang === 'id' ? 'Pilih delegasi agen...' : 'Select CS agent...'}</option>
+                            {operators.map((op) => (
+                              <option key={op.id} value={op.id}>
+                                {op.name} ({op.role}{op.presence_status ? ` - ${op.presence_status}` : ''})
+                              </option>
+                            ))}
+                          </select>
+                        </div>
                       ) : (
                         <div className="flex items-center gap-1.5">
                           {selectedConv.assigned_to === currentUser?.id ? (
@@ -653,6 +796,18 @@ export default function InboxPage() {
                           )}
                         </div>
                       )}
+
+                      {/* AI Summarize Button */}
+                      <button
+                        type="button"
+                        disabled={summarizing}
+                        onClick={handleSummarizeChat}
+                        className="flex h-8 items-center gap-1.5 rounded-md border border-purple-200 bg-purple-50/70 px-3 text-xs font-medium text-purple-700 hover:bg-purple-100 hover:border-purple-300 disabled:opacity-50 transition-colors shadow-xs"
+                        title={lang === 'id' ? 'Ringkas percakapan ini menggunakan AI Co-Pilot' : 'Summarize this conversation using AI Co-Pilot'}
+                      >
+                        {summarizing ? <Loader2 size={13} className="animate-spin text-purple-600" /> : <Sparkles size={13} className="text-purple-600" />}
+                        <span>{lang === 'id' ? 'Ringkas AI' : 'AI Summary'}</span>
+                      </button>
 
                       {selectedConv.status === 'open' ? (
                         <button
@@ -742,6 +897,49 @@ export default function InboxPage() {
                       ) : null}
 
 
+
+                      {/* AI Smart Replies Suggestions Bar */}
+                      <div className="mb-2.5 flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+                        <button
+                          type="button"
+                          disabled={loadingSmartReplies}
+                          onClick={handleFetchSmartReplies}
+                          className="shrink-0 flex items-center gap-1.5 rounded-full border border-purple-200 bg-purple-50/80 px-2.5 py-1 text-xs font-medium text-purple-700 hover:bg-purple-100 disabled:opacity-50 transition-colors shadow-2xs"
+                          title={lang === 'id' ? 'Minta rekomendasi balasan cepat dari AI Co-Pilot' : 'Ask AI Co-Pilot for smart reply suggestions'}
+                        >
+                          {loadingSmartReplies ? (
+                            <Loader2 size={12} className="animate-spin text-purple-600" />
+                          ) : (
+                            <Bot size={12} className="text-purple-600" />
+                          )}
+                          <span>{lang === 'id' ? 'Saran Balasan AI' : 'AI Smart Replies'}</span>
+                        </button>
+
+                        {smartReplies.map((reply, idx) => (
+                          <div
+                            key={`desktop-reply-${idx}`}
+                            onClick={() => handleSelectSmartReply(reply.text)}
+                            className="shrink-0 max-w-[320px] flex items-center gap-2 cursor-pointer rounded-full border border-line bg-surface/50 px-3 py-1 text-xs text-ink/80 hover:bg-accent/10 hover:border-accent hover:text-accent transition-colors truncate"
+                            title={reply.text}
+                          >
+                            <span className="font-semibold text-accent text-[10px] uppercase tracking-wider shrink-0 bg-accent/10 px-1.5 py-0.5 rounded">
+                              {reply.label}
+                            </span>
+                            <span className="truncate">{reply.text}</span>
+                          </div>
+                        ))}
+
+                        {smartReplies.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setSmartReplies([])}
+                            className="shrink-0 h-5 w-5 rounded-full flex items-center justify-center text-ink/40 hover:text-ink hover:bg-surface"
+                            title={lang === 'id' ? 'Tutup saran' : 'Dismiss'}
+                          >
+                            <X size={12} />
+                          </button>
+                        )}
+                      </div>
 
                       <form onSubmit={handleSendMessage} className="flex gap-2 items-end">
                         <div className="flex-1 flex flex-col gap-1.5">
@@ -873,6 +1071,148 @@ export default function InboxPage() {
           </div>
           </div>
         </div>
+
+        {/* AI Co-Pilot Summary Modal */}
+        {showSummaryModal && summaryData && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4 animate-in fade-in duration-150">
+            <div className="w-full max-w-xl rounded-xl border border-line bg-white shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
+              {/* Modal Header */}
+              <div className="flex items-center justify-between border-b border-line px-5 py-4 bg-surface/40">
+                <div className="flex items-center gap-2.5">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-purple-100 text-purple-700 shadow-xs">
+                    <Sparkles size={16} />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-semibold text-ink">
+                      {lang === 'id' ? 'Ringkasan Percakapan AI (Co-Pilot)' : 'AI Conversation Summary'}
+                    </h3>
+                    <p className="text-[11px] text-ink/50">
+                      {lang === 'id' ? 'Analisis otomatis dari riwayat pesan pelanggan' : 'Automated analysis from customer conversation history'}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  {/* Sentiment Badge */}
+                  <div className="flex items-center gap-1.5">
+                    {summaryData.sentiment === 'urgent' && (
+                      <span className="flex items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-[10px] font-semibold text-red-700">
+                        <AlertTriangle size={11} /> {lang === 'id' ? 'Mendesak' : 'Urgent'}
+                      </span>
+                    )}
+                    {summaryData.sentiment === 'negative' && (
+                      <span className="flex items-center gap-1 rounded-full border border-orange-200 bg-orange-50 px-2.5 py-0.5 text-[10px] font-semibold text-orange-700">
+                        {lang === 'id' ? 'Negatif / Keluhan' : 'Negative'}
+                      </span>
+                    )}
+                    {summaryData.sentiment === 'positive' && (
+                      <span className="flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+                        {lang === 'id' ? 'Positif' : 'Positive'}
+                      </span>
+                    )}
+                    {summaryData.sentiment === 'neutral' && (
+                      <span className="flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[10px] font-semibold text-slate-700">
+                        {lang === 'id' ? 'Netral' : 'Neutral'}
+                      </span>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowSummaryModal(false)}
+                    className="flex h-7 w-7 items-center justify-center rounded-md text-ink/40 hover:bg-surface hover:text-ink transition-colors"
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+              </div>
+
+              {/* Modal Body */}
+              <div className="flex-1 overflow-y-auto p-5 flex flex-col gap-4 text-xs">
+                {/* Customer Intent Box */}
+                <div className="rounded-lg border border-purple-100 bg-purple-50/40 p-3.5">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-purple-800/80">
+                    {lang === 'id' ? 'Maksud / Keluhan Utama Pelanggan' : 'Customer Intent / Main Issue'}
+                  </span>
+                  <p className="mt-1 text-ink font-medium leading-relaxed">
+                    {summaryData.customer_intent}
+                  </p>
+                </div>
+
+                {/* Context Summary */}
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-ink/45">
+                    {lang === 'id' ? 'Ringkasan Konteks & Riwayat' : 'Context & Situation Summary'}
+                  </span>
+                  <p className="mt-1 text-ink/80 leading-relaxed bg-surface/30 p-3 rounded-lg border border-line">
+                    {summaryData.context_summary}
+                  </p>
+                </div>
+
+                {/* Action Points */}
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-ink/45">
+                    {lang === 'id' ? 'Rekomendasi Tindakan CS (Action Points)' : 'Recommended CS Action Points'}
+                  </span>
+                  <div className="mt-1.5 flex flex-col gap-2">
+                    {summaryData.action_points && summaryData.action_points.length > 0 ? (
+                      summaryData.action_points.map((point, idx) => (
+                        <div key={idx} className="flex items-start gap-2.5 rounded-md border border-line bg-white p-2.5">
+                          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent/10 font-bold text-[10px] text-accent">
+                            {idx + 1}
+                          </span>
+                          <span className="text-ink/85 leading-normal flex-1">{point}</span>
+                        </div>
+                      ))
+                    ) : (
+                      <p className="text-ink/40 italic">{lang === 'id' ? 'Tidak ada tindakan khusus yang diperlukan.' : 'No specific action required.'}</p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Key Topics */}
+                {summaryData.key_topics && summaryData.key_topics.length > 0 && (
+                  <div>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-ink/45">
+                      {lang === 'id' ? 'Topik Pembicaraan' : 'Key Topics'}
+                    </span>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {summaryData.key_topics.map((topic, idx) => (
+                        <span
+                          key={idx}
+                          className="flex items-center gap-1 rounded-md border border-line bg-surface/60 px-2 py-0.5 text-[11px] text-ink/70"
+                        >
+                          <Tag size={10} className="text-ink/40" />
+                          <span>{topic}</span>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Modal Footer */}
+              <div className="flex items-center justify-between border-t border-line px-5 py-3 bg-surface/20">
+                <button
+                  type="button"
+                  onClick={handleCopySummaryToNote}
+                  className="flex items-center gap-1.5 rounded-md border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 transition-colors shadow-2xs"
+                >
+                  {summaryCopied ? <Check size={14} className="text-amber-700" /> : <Copy size={14} className="text-amber-700" />}
+                  <span>{summaryCopied ? (lang === 'id' ? 'Tersalin ke Catatan!' : 'Copied to Note!') : (lang === 'id' ? 'Salin ke Catatan Internal' : 'Copy to Internal Note')}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowSummaryModal(false)}
+                  className="rounded-md border border-line bg-white px-3.5 py-1.5 text-xs font-medium text-ink/70 hover:bg-surface hover:text-ink transition-colors"
+                >
+                  {lang === 'id' ? 'Tutup' : 'Close'}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </RoleGate>
     </DashboardShell>
   );

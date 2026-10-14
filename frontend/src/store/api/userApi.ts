@@ -20,6 +20,9 @@ export const userApi = baseApi.injectEndpoints({
     resetPasswordUser: builder.mutation<ApiResponse<any>, { id: string; password?: string }>({
       query: ({ id, ...body }) => ({ url: `/api/users/${id}/reset-password`, method: 'POST', body }),
     }),
+    updateMyPresence: builder.mutation<ApiResponse<AppUser>, { status: 'online' | 'away' | 'busy' | 'offline' }>({
+      query: (body) => ({ url: '/api/users/me/presence', method: 'PUT', body }),
+    }),
   }),
 });
 
@@ -29,4 +32,5 @@ export const {
   useUpdateUserMutation,
   useDeleteUserMutation,
   useResetPasswordUserMutation,
+  useUpdateMyPresenceMutation,
 } = userApi;
