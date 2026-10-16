@@ -10,6 +10,8 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     name: Continuous Deployment
+    permissions:
+      contents: read
 
     steps:
       # Step 1: Validasi secrets
@@ -38,6 +40,7 @@ jobs:
           VPS_PORT: ${{ secrets.VPS_PORT || 22 }}
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           VPS_PASSWORD: ${{ secrets.VPS_PASSWORD }}
+          GH_TOKEN: ${{ secrets.GH_PAT || secrets.GITHUB_TOKEN }}
         run: |
           set -e
           mkdir -p ~/.ssh
@@ -46,6 +49,7 @@ jobs:
           # Siapkan script deployment
           cat << 'DEPLOY_SCRIPT' > /tmp/deploy.sh
           set -e
+          GH_TOKEN="$1"
           echo "🚀 Connected to VPS successfully! Starting deployment..."
 
           # Deteksi direktori project
@@ -62,7 +66,11 @@ jobs:
           git config --global --add safe.directory "$(pwd)"
 
           echo "📦 Pulling latest changes from Git..."
-          git pull origin main
+          if [ -n "$GH_TOKEN" ]; then
+            git pull "https://x-access-token:${GH_TOKEN}@github.com/ThomsonSimbolon/wss-builder-whatsapp.git" main
+          else
+            git pull origin main
+          fi
 
           echo "🔨 Building application containers..."
           docker compose build frontend app
@@ -95,7 +103,7 @@ jobs:
                 -o ServerAliveCountMax=10 \
                 -p "$VPS_PORT" \
                 -i "$KEY_FILE" \
-                "$VPS_USERNAME@$VPS_HOST" 'bash -s' < /tmp/deploy.sh
+                "$VPS_USERNAME@$VPS_HOST" 'bash -s' -- "$GH_TOKEN" < /tmp/deploy.sh
 
           # Eksekusi dengan Password jika SSH Key tidak disetel
           elif [ -n "$VPS_PASSWORD" ]; then
@@ -106,5 +114,5 @@ jobs:
                 -o ServerAliveInterval=60 \
                 -o ServerAliveCountMax=10 \
                 -p "$VPS_PORT" \
-                "$VPS_USERNAME@$VPS_HOST" 'bash -s' < /tmp/deploy.sh
+                "$VPS_USERNAME@$VPS_HOST" 'bash -s' -- "$GH_TOKEN" < /tmp/deploy.sh
           fi
