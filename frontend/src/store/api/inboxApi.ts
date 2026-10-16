@@ -24,6 +24,7 @@ export type Message = {
   direction: 'inbound' | 'outbound';
   type: string;
   body: string;
+  media_url?: string;
   status: string;
   is_internal_note?: boolean;
   response_time?: number; // SLA response time in seconds
@@ -59,11 +60,17 @@ export const inboxApi = baseApi.injectEndpoints({
       query: (conversationId) => `/api/inbox/${conversationId}/messages`,
       providesTags: (result, error, arg) => [{ type: 'Conversation', id: `MSG_${arg}` }],
     }),
-    sendMessage: builder.mutation<ApiResponse<Message>, { conversationId: number; body: string; is_internal_note?: boolean }>({
-      query: ({ conversationId, body, is_internal_note }) => ({
+    sendMessage: builder.mutation<ApiResponse<Message>, {
+      conversationId: number;
+      body?: string;
+      type?: string;
+      media_url?: string;
+      is_internal_note?: boolean;
+    }>({
+      query: ({ conversationId, body = '', type = 'text', media_url, is_internal_note }) => ({
         url: `/api/inbox/${conversationId}/messages`,
         method: 'POST',
-        body: { type: 'text', body, is_internal_note },
+        body: { type, body, media_url, is_internal_note },
       }),
       invalidatesTags: (result, error, { conversationId }) => [
         'Conversation',

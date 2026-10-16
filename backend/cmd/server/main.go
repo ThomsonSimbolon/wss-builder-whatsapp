@@ -21,6 +21,7 @@ import (
 	"github.com/wss-builder/backend/internal/customer"
 	"github.com/wss-builder/backend/internal/device"
 	"github.com/wss-builder/backend/internal/inbox"
+	"github.com/wss-builder/backend/internal/media"
 	"github.com/wss-builder/backend/internal/notification"
 	"github.com/wss-builder/backend/internal/quickreply"
 	"github.com/wss-builder/backend/internal/settings"
@@ -196,6 +197,8 @@ func main() {
 	aiService.SetInboxRepo(inboxRepo)
 	aiHandler := ai.NewHandler(aiService)
 
+	mediaHandler := media.NewHandler("uploads")
+
 	handlers := &router.Handlers{
 		Auth:         auth.NewHandler(authSvc),
 		User:         user.NewHandler(userSvc),
@@ -203,6 +206,7 @@ func main() {
 		Contact:      contact.NewHandler(contSvc),
 		Customer:     customer.NewHandler(custSvc),
 		Inbox:        inbox.NewHandler(inboxSvc),
+		Media:        mediaHandler,
 		Notification: notification.NewHandler(notifSvc),
 		Team:         team.NewHandler(teamSvc),
 		QuickReply:   quickreply.NewHandler(qrSvc),
@@ -231,6 +235,9 @@ func main() {
 		"/api/v1/events/stream",
 		"/api/v1/api/events/stream",
 	})))
+
+	// Serve static uploads
+	engine.Static("/uploads", "./uploads")
 
 	// Health check
 	engine.GET("/health", func(c *gin.Context) {

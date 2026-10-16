@@ -4,6 +4,8 @@ export type Campaign = {
   id: number;
   name: string;
   deviceId: number;
+  rotateDevices?: boolean;
+  devicePool?: string;
   templateId?: number;
   content: string;
   status: 'draft' | 'pending_approval' | 'approved' | 'rejected' | 'scheduled' | 'running' | 'paused' | 'completed' | 'failed';
@@ -17,6 +19,8 @@ export type Campaign = {
   failed: number;
   delayMin: number;
   delayMax: number;
+  mediaType?: string;
+  mediaUrl?: string;
   createdAt: string;
   updatedAt: string;
   recipients?: CampaignRecipient[];
@@ -25,11 +29,24 @@ export type Campaign = {
 export type CampaignRecipient = {
   id: number;
   campaignId: number;
+  deviceId?: number;
   phone: string;
   name: string;
   status: 'pending' | 'sent' | 'failed';
   sentAt?: string;
   errorMsg?: string;
+};
+
+export type DeviceRotationStatus = {
+  device_id: number;
+  name: string;
+  phone: string;
+  warmup_level: number;
+  status: string;
+  daily_sent: number;
+  daily_limit: number;
+  available: number;
+  usage_percent: number;
 };
 
 type ApiResponse<T> = { success: true; data: T; meta?: { page: number; limit: number; total: number } };
@@ -44,14 +61,21 @@ export const campaignApi = baseApi.injectEndpoints({
       query: (id) => `/api/campaigns/${id}`,
       providesTags: (result, error, id) => [{ type: 'Campaign', id }],
     }),
+    getRotationStatus: builder.query<ApiResponse<DeviceRotationStatus[]>, void>({
+      query: () => '/api/campaigns/rotation',
+    }),
     createCampaign: builder.mutation<ApiResponse<Campaign>, {
       name: string;
-      deviceId: number;
+      deviceId?: number;
+      rotateDevices?: boolean;
+      devicePool?: string;
       templateId?: number;
       content: string;
       scheduledAt?: string;
       delayMin: number;
       delayMax: number;
+      mediaType?: string;
+      mediaUrl?: string;
       recipients: { phone: string; name: string }[];
     }>({
       query: (body) => ({ url: '/api/campaigns', method: 'POST', body }),
@@ -91,6 +115,7 @@ export const campaignApi = baseApi.injectEndpoints({
 export const {
   useGetCampaignsQuery,
   useGetCampaignQuery,
+  useGetRotationStatusQuery,
   useCreateCampaignMutation,
   useSubmitApprovalMutation,
   useApproveCampaignMutation,

@@ -5,7 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/hibiken/asynq"
 	"github.com/wss-builder/backend/pkg/logger"
@@ -23,7 +28,7 @@ type OutboundPayload struct {
 	DeviceID     uint   `json:"device_id"`
 	RecipientJID string `json:"recipient_jid"` // e.g. "628123456789@s.whatsapp.net"
 	MessageID    uint   `json:"message_id"`    // DB ID of the Message record (for status update)
-	Type         string `json:"type"`          // "text" | "image" | "document" | "audio"
+	Type         string `json:"type"`          // "text" | "image" | "document" | "audio" | "video"
 	Body         string `json:"body,omitempty"`
 	MediaURL     string `json:"media_url,omitempty"`
 }
@@ -32,7 +37,7 @@ type OutboundPayload struct {
 // Implemented by internal/device.Manager.
 type DeviceSenderIface interface {
 	SendMessage(ctx context.Context, deviceID uint, recipientJID types.JID, text string) error
-	// Phase 2: SendFile(ctx, deviceID, recipientJID, data, mimeType, filename) error
+	SendMedia(ctx context.Context, deviceID uint, recipientJID types.JID, data []byte, mediaType, mimeType, filename, caption string) error
 }
 
 // MessageStatusUpdaterIface lets the outbound handler update message delivery status.
@@ -119,17 +124,57 @@ func mapFriendlyOutboundError(err error) string {
 	}
 }
 
+// resolveMediaFile loads media bytes from a local file path or remote URL.
+func resolveMediaFile(mediaURL string) ([]byte, string, string, error) {
+	if mediaURL == "" {
+		return nil, "", "", errors.New("media url is empty")
+	}
+
+	// 1. Remote HTTP/HTTPS URL
+	if strings.HasPrefix(mediaURL, "http://") || strings.HasPrefix(mediaURL, "https://") {
+		client := &http.Client{Timeout: 30 * time.Second}
+		resp, err := client.Get(mediaURL)
+		if err != nil {
+			return nil, "", "", fmt.Errorf("fetch remote media: %w", err)
+		}
+		defer resp.Body.Close()
+
+		if resp.StatusCode != http.StatusOK {
+			return nil, "", "", fmt.Errorf("fetch remote media status: %d", resp.StatusCode)
+		}
+
+		data, err := io.ReadAll(resp.Body)
+		if err != nil {
+			return nil, "", "", fmt.Errorf("read remote media body: %w", err)
+		}
+
+		filename := filepath.Base(resp.Request.URL.Path)
+		mimeType := resp.Header.Get("Content-Type")
+		if mimeType == "" || mimeType == "application/octet-stream" {
+			mimeType = http.DetectContentType(data)
+		}
+
+		return data, mimeType, filename, nil
+	}
+
+	// 2. Local uploads path
+	cleanURL := strings.TrimPrefix(mediaURL, "/")
+	data, err := os.ReadFile(cleanURL)
+	if err != nil {
+		// Try prepend ./uploads if only filename or relative path
+		data, err = os.ReadFile(filepath.Join("uploads", filepath.Base(cleanURL)))
+		if err != nil {
+			return nil, "", "", fmt.Errorf("read local media file %q: %w", mediaURL, err)
+		}
+	}
+
+	filename := filepath.Base(cleanURL)
+	mimeType := http.DetectContentType(data)
+
+	return data, mimeType, filename, nil
+}
+
 // sendMessageSafely is the hook point for anti-ban protection and rate limiting.
-//
-// ┌─────────────────────────────────────────────────────────────────┐
-// │  PLACEHOLDER — Phase 2 Rate Limiting Hook                      │
-// │                                                                 │
-// │  To add rate limiting / anti-ban in Phase 2:                   │
-// │  1. Instantiate a token bucket per deviceID in deps.           │
-// │  2. Call deps.RateLimiter.Wait(ctx, deviceID) here.            │
-// │  3. Add random jitter (e.g. 1-5s) before the actual send.      │
-// │  4. Track daily message count per device.                      │
-// └─────────────────────────────────────────────────────────────────┘
 func sendMessageSafely(ctx context.Context, p OutboundPayload, deps *OutboundDeps) error {
 	if deps.DeviceSender == nil {
 		return fmt.Errorf("device sender not initialised")
@@ -143,8 +188,13 @@ func sendMessageSafely(ctx context.Context, p OutboundPayload, deps *OutboundDep
 	switch p.Type {
 	case "text", "":
 		return deps.DeviceSender.SendMessage(ctx, p.DeviceID, recipientJID, p.Body)
+	case "image", "document", "audio", "video":
+		data, mimeType, filename, err := resolveMediaFile(p.MediaURL)
+		if err != nil {
+			return fmt.Errorf("resolve media %s: %w: %w", p.MediaURL, err, asynq.SkipRetry)
+		}
+		return deps.DeviceSender.SendMedia(ctx, p.DeviceID, recipientJID, data, p.Type, mimeType, filename, p.Body)
 	default:
-		// Phase 2: handle image, document, audio via SendFile
-		return fmt.Errorf("unsupported message type %q (media support coming in Phase 2)", p.Type)
+		return fmt.Errorf("unsupported message type %q", p.Type)
 	}
 }

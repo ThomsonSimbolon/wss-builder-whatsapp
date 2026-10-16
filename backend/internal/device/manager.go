@@ -317,35 +317,97 @@ func (m *Manager) SendMessage(ctx context.Context, deviceID uint, recipientJID t
 	return nil
 }
 
-// SendFile sends a media message (image, document, audio) through the device's WhatsApp client.
-func (m *Manager) SendFile(ctx context.Context, deviceID uint, recipientJID types.JID, data []byte, mimeType, filename string) error {
+// SendMedia sends a media message (image, document, audio, video) through the device's WhatsApp client.
+func (m *Manager) SendMedia(ctx context.Context, deviceID uint, recipientJID types.JID, data []byte, mediaType, mimeType, filename, caption string) error {
 	client := m.GetClient(deviceID)
 	if client == nil || !client.IsConnected() {
-		return fmt.Errorf("device.manager: send file: device %d is not connected", deviceID)
+		return fmt.Errorf("device.manager: send media: device %d is not connected", deviceID)
 	}
 
-	uploaded, err := client.Upload(ctx, data, whatsmeow.MediaDocument)
+	var waMediaType whatsmeow.MediaType
+	switch mediaType {
+	case "image":
+		waMediaType = whatsmeow.MediaImage
+	case "audio":
+		waMediaType = whatsmeow.MediaAudio
+	case "video":
+		waMediaType = whatsmeow.MediaVideo
+	case "document":
+		fallthrough
+	default:
+		waMediaType = whatsmeow.MediaDocument
+	}
+
+	uploaded, err := client.Upload(ctx, data, waMediaType)
 	if err != nil {
 		return fmt.Errorf("device.manager: upload media: %w", err)
 	}
 
-	_, err = client.SendMessage(ctx, recipientJID, &waE2E.Message{
-		DocumentMessage: &waE2E.DocumentMessage{
+	msg := &waE2E.Message{}
+	switch mediaType {
+	case "image":
+		msg.ImageMessage = &waE2E.ImageMessage{
+			URL:           proto.String(uploaded.URL),
+			DirectPath:    proto.String(uploaded.DirectPath),
+			MediaKey:      uploaded.MediaKey,
+			Mimetype:      proto.String(mimeType),
+			Caption:       proto.String(caption),
+			FileEncSHA256: uploaded.FileEncSHA256,
+			FileSHA256:    uploaded.FileSHA256,
+			FileLength:    proto.Uint64(uint64(len(data))),
+		}
+	case "audio":
+		msg.AudioMessage = &waE2E.AudioMessage{
+			URL:           proto.String(uploaded.URL),
+			DirectPath:    proto.String(uploaded.DirectPath),
+			MediaKey:      uploaded.MediaKey,
+			Mimetype:      proto.String(mimeType),
+			FileEncSHA256: uploaded.FileEncSHA256,
+			FileSHA256:    uploaded.FileSHA256,
+			FileLength:    proto.Uint64(uint64(len(data))),
+		}
+	case "video":
+		msg.VideoMessage = &waE2E.VideoMessage{
+			URL:           proto.String(uploaded.URL),
+			DirectPath:    proto.String(uploaded.DirectPath),
+			MediaKey:      uploaded.MediaKey,
+			Mimetype:      proto.String(mimeType),
+			Caption:       proto.String(caption),
+			FileEncSHA256: uploaded.FileEncSHA256,
+			FileSHA256:    uploaded.FileSHA256,
+			FileLength:    proto.Uint64(uint64(len(data))),
+		}
+	case "document":
+		fallthrough
+	default:
+		if filename == "" {
+			filename = "file"
+		}
+		msg.DocumentMessage = &waE2E.DocumentMessage{
 			URL:           proto.String(uploaded.URL),
 			DirectPath:    proto.String(uploaded.DirectPath),
 			MediaKey:      uploaded.MediaKey,
 			Mimetype:      proto.String(mimeType),
 			FileName:      proto.String(filename),
+			Title:         proto.String(filename),
+			Caption:       proto.String(caption),
 			FileEncSHA256: uploaded.FileEncSHA256,
 			FileSHA256:    uploaded.FileSHA256,
 			FileLength:    proto.Uint64(uint64(len(data))),
-		},
-	})
+		}
+	}
+
+	_, err = client.SendMessage(ctx, recipientJID, msg)
 	if err != nil {
-		return fmt.Errorf("device.manager: send file: %w", err)
+		return fmt.Errorf("device.manager: send media: %w", err)
 	}
 
 	return nil
+}
+
+// SendFile sends a media message (image, document, audio) through the device's WhatsApp client.
+func (m *Manager) SendFile(ctx context.Context, deviceID uint, recipientJID types.JID, data []byte, mimeType, filename string) error {
+	return m.SendMedia(ctx, deviceID, recipientJID, data, "document", mimeType, filename, "")
 }
 
 // ─── Private helpers ──────────────────────────────────────────────────────────

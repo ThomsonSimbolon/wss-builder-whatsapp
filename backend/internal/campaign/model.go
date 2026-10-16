@@ -25,6 +25,8 @@ type Campaign struct {
 
 	Name            string     `gorm:"not null;size:255"                 json:"name"`
 	DeviceID        uint       `gorm:"not null"                          json:"device_id"`
+	RotateDevices   bool       `gorm:"default:false"                     json:"rotate_devices"`
+	DevicePool      string     `gorm:"size:255"                          json:"device_pool,omitempty"` // Comma-separated device IDs e.g. "1,2,5"
 	TemplateID      *uint      `gorm:"index"                             json:"template_id,omitempty"`
 	Content         string     `gorm:"type:text;not null"                json:"content"`
 	Status          string     `gorm:"not null;default:'draft';size:20"  json:"status"`
@@ -38,6 +40,8 @@ type Campaign struct {
 	Failed          int        `gorm:"not null;default:0"                json:"failed"`
 	DelayMin        int        `gorm:"not null;default:5"                json:"delay_min"`
 	DelayMax        int        `gorm:"not null;default:15"               json:"delay_max"`
+	MediaType       string     `gorm:"size:20;default:'text'"            json:"media_type"`
+	MediaURL        string     `gorm:"size:1024"                         json:"media_url,omitempty"`
 }
 
 // TableName overrides the default GORM table name.
@@ -57,6 +61,7 @@ type CampaignRecipient struct {
 	gorm.Model
 
 	CampaignID uint       `gorm:"not null;index"                     json:"campaign_id"`
+	DeviceID   *uint      `gorm:"index"                              json:"device_id,omitempty"`
 	Phone      string     `gorm:"not null;size:30"                   json:"phone"` // E.164 format
 	Name       string     `gorm:"size:255"                           json:"name"`  // Used for {{name}} variable
 	Status     string     `gorm:"not null;default:'pending';size:20" json:"status"`

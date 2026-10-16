@@ -5,7 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"math/rand"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -62,6 +67,7 @@ func isBanSignal(errMsg string) bool {
 // DeviceSender defines the subset of device.Manager actions needed to blast messages.
 type DeviceSender interface {
 	SendMessage(ctx context.Context, deviceID uint, recipientJID types.JID, text string) error
+	SendMedia(ctx context.Context, deviceID uint, recipientJID types.JID, data []byte, mediaType, mimeType, filename, caption string) error
 }
 
 // DeviceGetter defines the subset of device.Repository actions needed for anti-ban.
@@ -115,14 +121,18 @@ func NewServiceWithOptions(repo *Repository, asynqClient *asynq.Client, sender D
 
 // CreateInput is the payload to create a new campaign.
 type CreateInput struct {
-	Name        string
-	DeviceID    uint
-	TemplateID  *uint
-	Content     string
-	ScheduledAt *time.Time
-	DelayMin    int
-	DelayMax    int
-	Recipients  []struct {
+	Name          string
+	DeviceID      uint
+	RotateDevices bool
+	DevicePool    string // Comma-separated device IDs e.g. "1,2,5"
+	TemplateID    *uint
+	Content       string
+	ScheduledAt   *time.Time
+	DelayMin      int
+	DelayMax      int
+	MediaType     string
+	MediaURL      string
+	Recipients    []struct {
 		Phone string
 		Name  string
 	}
@@ -136,8 +146,29 @@ func (s *Service) CreateCampaign(input CreateInput) (*Campaign, error) {
 	if strings.TrimSpace(input.Content) == "" {
 		return nil, errors.New("campaign content is required")
 	}
-	if input.DeviceID == 0 {
+
+	if !input.RotateDevices && input.DeviceID == 0 {
 		return nil, errors.New("device id is required")
+	}
+
+	if input.RotateDevices && input.DeviceID == 0 {
+		if strings.TrimSpace(input.DevicePool) != "" {
+			parts := strings.Split(input.DevicePool, ",")
+			for _, p := range parts {
+				if id, err := strconv.ParseUint(strings.TrimSpace(p), 10, 32); err == nil && id > 0 {
+					input.DeviceID = uint(id)
+					break
+				}
+			}
+		}
+		if input.DeviceID == 0 && s.deviceLister != nil {
+			if list, err := s.deviceLister.List("connected"); err == nil && len(list) > 0 {
+				input.DeviceID = list[0].ID
+			}
+		}
+		if input.DeviceID == 0 {
+			return nil, errors.New("tidak ada perangkat terhubung yang tersedia untuk rotasi kampanye")
+		}
 	}
 
 	delayMin := input.DelayMin
@@ -149,16 +180,25 @@ func (s *Service) CreateCampaign(input CreateInput) (*Campaign, error) {
 		delayMax = delayMin + 10
 	}
 
+	mediaType := input.MediaType
+	if mediaType == "" {
+		mediaType = "text"
+	}
+
 	campaign := &Campaign{
-		Name:        input.Name,
-		DeviceID:    input.DeviceID,
-		TemplateID:  input.TemplateID,
-		Content:     input.Content,
-		Status:      StatusDraft,
-		ScheduledAt: input.ScheduledAt,
-		Total:       len(input.Recipients),
-		DelayMin:    delayMin,
-		DelayMax:    delayMax,
+		Name:          input.Name,
+		DeviceID:      input.DeviceID,
+		RotateDevices: input.RotateDevices,
+		DevicePool:    input.DevicePool,
+		TemplateID:    input.TemplateID,
+		Content:       input.Content,
+		MediaType:     mediaType,
+		MediaURL:      input.MediaURL,
+		Status:        StatusDraft,
+		ScheduledAt:   input.ScheduledAt,
+		Total:         len(input.Recipients),
+		DelayMin:      delayMin,
+		DelayMax:      delayMax,
 	}
 
 	recipients := make([]CampaignRecipient, len(input.Recipients))
@@ -397,51 +437,46 @@ func (s *Service) ProcessStep(ctx context.Context, campaignID uint) error {
 		return nil
 	}
 
-	// === ANTI-BAN: Daily Limit Check (Fase 2) ===
+	// === ANTI-BAN: Device Selection & Multi-Device Rotation (Fase 3) ===
+	targetDeviceID, err := s.selectDeviceForStep(c)
+	if err != nil {
+		logger.Warn("campaign.service: ⚠️ DEVICE ROTATION/QUOTA UNAVAILABLE",
+			zap.Uint("campaign_id", campaignID),
+			zap.Error(err))
+
+		// Auto-pause campaign
+		c.Status = StatusPaused
+		if updateErr := s.repo.Update(c); updateErr != nil {
+			logger.Error("campaign.service: failed to pause campaign", zap.Error(updateErr))
+		}
+
+		// Send notification to admin
+		s.enqueueAntiBanNotification(NotificationTypeDailyLimitReached, c.DeviceID)
+
+		return fmt.Errorf("pengiriman kampanye dijeda: %w", err)
+	}
+
+	// Check if target device daily limit warning (80%)
 	if s.redis != nil && s.deviceRepo != nil {
-		// Get device info for daily limit
-		deviceInfo, err := s.deviceRepo.FindByIDInfo(c.DeviceID)
-		if err == nil && deviceInfo != nil {
+		if deviceInfo, err := s.deviceRepo.FindByIDInfo(targetDeviceID); err == nil && deviceInfo != nil {
 			dailyLimit := deviceInfo.GetWarmupDailyLimit()
-			dailyCount, err := s.getDailyCount(c.DeviceID)
-			if err == nil {
-				// Check if daily limit reached (100%)
-				if dailyCount >= dailyLimit {
-					logger.Warn("campaign.service: ⚠️ DAILY LIMIT REACHED",
-						zap.Uint("campaign_id", campaignID),
-						zap.Uint("device_id", c.DeviceID),
-						zap.Int("limit", dailyLimit),
-						zap.Int("sent", dailyCount))
-
-					// Auto-pause campaign
-					c.Status = StatusPaused
-					if err := s.repo.Update(c); err != nil {
-						logger.Error("campaign.service: failed to pause campaign on daily limit", zap.Error(err))
-					}
-
-					// Send notification to admin
-					s.enqueueAntiBanNotification(NotificationTypeDailyLimitReached, c.DeviceID)
-
-					return fmt.Errorf("daily limit reached (%d/%d), campaign paused", dailyCount, dailyLimit)
-				}
-
-				// Check if daily limit warning (80%)
+			dailyCount, _ := s.getDailyCount(targetDeviceID)
+			if dailyLimit > 0 {
 				usagePercent := float64(dailyCount) / float64(dailyLimit)
-				if usagePercent >= DailyLimitWarningPercent && deviceInfo != nil {
+				if usagePercent >= DailyLimitWarningPercent {
 					logger.Info("campaign.service: ⚠️ Daily limit warning (80%)",
 						zap.Uint("campaign_id", campaignID),
-						zap.Uint("device_id", c.DeviceID),
+						zap.Uint("device_id", targetDeviceID),
 						zap.Int("limit", dailyLimit),
 						zap.Int("sent", dailyCount),
 						zap.Float64("usage_percent", usagePercent*100))
 
-					// Send warning notification
-					s.enqueueAntiBanNotification(NotificationTypeDailyLimitWarning, c.DeviceID)
+					s.enqueueAntiBanNotification(NotificationTypeDailyLimitWarning, targetDeviceID)
 				}
 			}
 		}
 	}
-	// === END DAILY LIMIT CHECK ===
+	// === END DEVICE SELECTION & QUOTA CHECK ===
 
 	// Get next pending recipient
 	r, err := s.repo.GetNextPendingRecipient(campaignID)
@@ -468,6 +503,7 @@ func (s *Service) ProcessStep(ctx context.Context, campaignID uint) error {
 		now := time.Now()
 		r.Status = RecipientFailed
 		r.SentAt = &now
+		r.DeviceID = &targetDeviceID
 		r.ErrorMsg = "invalid JID format"
 		_ = s.repo.UpdateRecipient(r)
 		c.Failed++
@@ -480,12 +516,13 @@ func (s *Service) ProcessStep(ctx context.Context, campaignID uint) error {
 	messageText := strings.ReplaceAll(c.Content, "{{name}}", r.Name)
 
 	// === ANTI-BAN: Rate Limiter (Fase 3) ===
-	// Wait for token to ensure rate-limited sending
+	// Wait for token to ensure rate-limited sending on chosen device
 	if s.rateLimiter != nil {
 		minDelay := time.Duration(c.DelayMin) * time.Second
-		if err := s.rateLimiter.WaitForToken(ctx, c.DeviceID, minDelay); err != nil {
+		if err := s.rateLimiter.WaitForToken(ctx, targetDeviceID, minDelay); err != nil {
 			logger.Error("campaign.service: rate limiter wait failed",
 				zap.Uint("campaign_id", campaignID),
+				zap.Uint("device_id", targetDeviceID),
 				zap.Error(err))
 			// Continue anyway, don't block the campaign
 		}
@@ -494,13 +531,25 @@ func (s *Service) ProcessStep(ctx context.Context, campaignID uint) error {
 
 	logger.Info("campaign.service: sending message",
 		zap.Uint("campaign_id", campaignID),
+		zap.Uint("device_id", targetDeviceID),
 		zap.String("phone", r.Phone))
 
-	// Send message via Device service
-	sendErr := s.sender.SendMessage(ctx, c.DeviceID, recipientJID, messageText)
+	// Send message via chosen Device
+	var sendErr error
+	if c.MediaType != "" && c.MediaType != "text" && c.MediaURL != "" {
+		data, mimeType, filename, err := resolveMediaFile(c.MediaURL)
+		if err != nil {
+			sendErr = fmt.Errorf("resolve media %s: %w", c.MediaURL, err)
+		} else {
+			sendErr = s.sender.SendMedia(ctx, targetDeviceID, recipientJID, data, c.MediaType, mimeType, filename, messageText)
+		}
+	} else {
+		sendErr = s.sender.SendMessage(ctx, targetDeviceID, recipientJID, messageText)
+	}
 
 	now := time.Now()
 	r.SentAt = &now
+	r.DeviceID = &targetDeviceID
 
 	// === ANTI-BAN: Ban Signal Detection (Fase 1) ===
 	if sendErr != nil {
@@ -509,6 +558,7 @@ func (s *Service) ProcessStep(ctx context.Context, campaignID uint) error {
 		// Log all errors for monitoring
 		logger.Warn("campaign.service: message send failed",
 			zap.Uint("campaign_id", campaignID),
+			zap.Uint("device_id", targetDeviceID),
 			zap.String("phone", r.Phone),
 			zap.String("error", errMsg))
 
@@ -516,7 +566,7 @@ func (s *Service) ProcessStep(ctx context.Context, campaignID uint) error {
 		if isBanSignal(errMsg) {
 			logger.Error("campaign.service: ⚠️ BAN SIGNAL DETECTED",
 				zap.Uint("campaign_id", campaignID),
-				zap.Uint("device_id", c.DeviceID),
+				zap.Uint("device_id", targetDeviceID),
 				zap.String("phone", r.Phone),
 				zap.String("error", errMsg))
 
@@ -539,10 +589,10 @@ func (s *Service) ProcessStep(ctx context.Context, campaignID uint) error {
 			}
 
 			// === ANTI-BAN: Send notification about ban signal (Fase 4) ===
-			s.enqueueAntiBanNotification(NotificationTypeBanSignal, c.DeviceID)
+			s.enqueueAntiBanNotification(NotificationTypeBanSignal, targetDeviceID)
 			// === END BAN SIGNAL NOTIFICATION ===
 
-			return fmt.Errorf("ban signal detected, campaign paused: %s", errMsg)
+			return fmt.Errorf("ban signal detected on device %d, campaign paused: %s", targetDeviceID, errMsg)
 		}
 
 		// Regular failure (not a ban signal)
@@ -555,9 +605,12 @@ func (s *Service) ProcessStep(ctx context.Context, campaignID uint) error {
 
 		// === ANTI-BAN: Increment Daily Counter (Fase 2) ===
 		if s.redis != nil {
-			if err := s.incrementDailyCounter(c.DeviceID); err != nil {
+			if err := s.incrementDailyCounter(targetDeviceID); err != nil {
 				logger.Warn("campaign.service: failed to increment daily counter", zap.Error(err))
 			}
+		}
+		if s.deviceRepo != nil {
+			_ = s.deviceRepo.IncrementMessageCount(targetDeviceID)
 		}
 		// === END DAILY COUNTER ===
 	}
@@ -714,7 +767,84 @@ func (s *Service) GetDailyUsage(deviceID uint) (int, int, error) {
 
 // === END REDIS DAILY COUNTER ===
 
-// === ANTI-BAN: Multi-Device Rotation (Fase 3) ===
+// selectDeviceForStep selects an available device for sending a campaign message step.
+// For single-device campaigns, it verifies the assigned device has not exceeded its daily limit.
+// For multi-device rotation, it picks the connected candidate with the most available daily quota.
+func (s *Service) selectDeviceForStep(c *Campaign) (uint, error) {
+	if !c.RotateDevices {
+		if s.redis != nil && s.deviceRepo != nil {
+			dailyCount, _ := s.getDailyCount(c.DeviceID)
+			deviceInfo, err := s.deviceRepo.FindByIDInfo(c.DeviceID)
+			if err == nil && deviceInfo != nil {
+				dailyLimit := deviceInfo.GetWarmupDailyLimit()
+				if dailyLimit > 0 && dailyCount >= dailyLimit {
+					return 0, fmt.Errorf("perangkat %d telah mencapai batas limit harian (%d/%d)", c.DeviceID, dailyCount, dailyLimit)
+				}
+			}
+		}
+		return c.DeviceID, nil
+	}
+
+	// Multi-Device Rotation
+	if s.deviceLister == nil || s.deviceRepo == nil {
+		return c.DeviceID, nil
+	}
+
+	var candidateIDs []uint
+	if strings.TrimSpace(c.DevicePool) != "" {
+		for _, part := range strings.Split(c.DevicePool, ",") {
+			part = strings.TrimSpace(part)
+			if id, err := strconv.ParseUint(part, 10, 32); err == nil && id > 0 {
+				candidateIDs = append(candidateIDs, uint(id))
+			}
+		}
+	}
+
+	// If no specific pool defined, use all connected devices
+	if len(candidateIDs) == 0 {
+		connected, err := s.deviceLister.List("connected")
+		if err != nil {
+			return 0, fmt.Errorf("gagal memeriksa daftar perangkat terhubung: %w", err)
+		}
+		for _, dev := range connected {
+			candidateIDs = append(candidateIDs, dev.ID)
+		}
+	}
+
+	if len(candidateIDs) == 0 {
+		return 0, errors.New("tidak ada perangkat terhubung yang ditemukan untuk rotasi")
+	}
+
+	var bestDeviceID uint
+	var bestRemaining int = -1
+
+	for _, devID := range candidateIDs {
+		dev, err := s.deviceLister.FindByID(devID)
+		if err != nil || dev == nil || dev.Status != "connected" {
+			continue // skip disconnected devices
+		}
+
+		deviceInfo, err := s.deviceRepo.FindByIDInfo(devID)
+		if err != nil || deviceInfo == nil {
+			continue
+		}
+
+		dailyLimit := deviceInfo.GetWarmupDailyLimit()
+		dailyCount, _ := s.getDailyCount(devID)
+		remaining := dailyLimit - dailyCount
+
+		if remaining > 0 && remaining > bestRemaining {
+			bestRemaining = remaining
+			bestDeviceID = devID
+		}
+	}
+
+	if bestDeviceID == 0 {
+		return 0, errors.New("semua perangkat dalam rotasi telah mencapai batas pengiriman harian anti-ban atau terputus")
+	}
+
+	return bestDeviceID, nil
+}
 
 // getAvailableDeviceForRotation finds a device with remaining quota for campaign sending.
 // Returns the device ID to use, or 0 if no device is available.
@@ -793,13 +923,21 @@ func (s *Service) GetRotationStatus() ([]map[string]interface{}, error) {
 			available = 0
 		}
 
+		var usagePercent float64
+		if dailyLimit > 0 {
+			usagePercent = float64(dailyCount) / float64(dailyLimit) * 100
+		}
+
 		status = append(status, map[string]interface{}{
-			"device_id":       dev.ID,
-			"status":         dev.Status,
-			"daily_sent":     dailyCount,
-			"daily_limit":    dailyLimit,
-			"available":      available,
-			"usage_percent":  float64(dailyCount) / float64(dailyLimit) * 100,
+			"device_id":     dev.ID,
+			"name":          dev.Name,
+			"phone":         dev.Phone,
+			"warmup_level":  dev.WarmupLevel,
+			"status":        dev.Status,
+			"daily_sent":    dailyCount,
+			"daily_limit":   dailyLimit,
+			"available":     available,
+			"usage_percent": usagePercent,
 		})
 	}
 
@@ -843,3 +981,50 @@ func (s *Service) enqueueAntiBanNotification(notifType string, deviceID uint) {
 }
 
 // === END ANTI-BAN NOTIFICATIONS ===
+
+// resolveMediaFile loads media bytes from a local file path or remote URL.
+func resolveMediaFile(mediaURL string) ([]byte, string, string, error) {
+	if mediaURL == "" {
+		return nil, "", "", errors.New("media url is empty")
+	}
+
+	if strings.HasPrefix(mediaURL, "http://") || strings.HasPrefix(mediaURL, "https://") {
+		client := &http.Client{Timeout: 30 * time.Second}
+		resp, err := client.Get(mediaURL)
+		if err != nil {
+			return nil, "", "", fmt.Errorf("fetch remote media: %w", err)
+		}
+		defer resp.Body.Close()
+
+		if resp.StatusCode != http.StatusOK {
+			return nil, "", "", fmt.Errorf("fetch remote media status: %d", resp.StatusCode)
+		}
+
+		data, err := io.ReadAll(resp.Body)
+		if err != nil {
+			return nil, "", "", fmt.Errorf("read remote media body: %w", err)
+		}
+
+		filename := filepath.Base(resp.Request.URL.Path)
+		mimeType := resp.Header.Get("Content-Type")
+		if mimeType == "" || mimeType == "application/octet-stream" {
+			mimeType = http.DetectContentType(data)
+		}
+
+		return data, mimeType, filename, nil
+	}
+
+	cleanURL := strings.TrimPrefix(mediaURL, "/")
+	data, err := os.ReadFile(cleanURL)
+	if err != nil {
+		data, err = os.ReadFile(filepath.Join("uploads", filepath.Base(cleanURL)))
+		if err != nil {
+			return nil, "", "", fmt.Errorf("read local media file %q: %w", mediaURL, err)
+		}
+	}
+
+	filename := filepath.Base(cleanURL)
+	mimeType := http.DetectContentType(data)
+
+	return data, mimeType, filename, nil
+}

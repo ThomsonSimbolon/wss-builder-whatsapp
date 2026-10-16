@@ -11,6 +11,7 @@ import (
 	"github.com/wss-builder/backend/internal/customer"
 	"github.com/wss-builder/backend/internal/device"
 	"github.com/wss-builder/backend/internal/inbox"
+	"github.com/wss-builder/backend/internal/media"
 	"github.com/wss-builder/backend/internal/notification"
 	"github.com/wss-builder/backend/internal/quickreply"
 	"github.com/wss-builder/backend/internal/settings"
@@ -31,6 +32,7 @@ type Handlers struct {
 	Contact      *contact.Handler
 	Customer     *customer.Handler
 	Inbox        *inbox.Handler
+	Media        *media.Handler
 	Notification *notification.Handler
 	Team         *team.Handler
 	QuickReply   *quickreply.Handler
@@ -70,6 +72,7 @@ func registerGroup(group *gin.RouterGroup, h *Handlers, authMW, adminOnly, admin
 	h.Contact.RegisterRoutes(group, authMW, adminOnly, adminOrCS)
 	h.Customer.RegisterRoutes(group, authMW)
 	h.Inbox.RegisterRoutes(group, authMW, adminOrCS)
+	h.Media.RegisterRoutes(group, authMW)
 
 	// Cross-domain route
 	group.GET("/customers/:id/history", authMW, middleware.RequireRole(middleware.RoleAdmin, middleware.RoleCS, middleware.RoleHRD, middleware.RoleMarketing), h.Inbox.GetCustomerHistory)
@@ -142,6 +145,7 @@ func registerGroup(group *gin.RouterGroup, h *Handlers, authMW, adminOnly, admin
 	campaigns := group.Group("/campaigns", authMW, middleware.RequireRole(middleware.RoleAdmin, middleware.RoleMarketing, middleware.RoleSupervisor))
 	{
 		campaigns.GET("", h.Campaign.List)
+		campaigns.GET("/rotation", h.Campaign.GetRotationStatus)
 		campaigns.GET("/:id", h.Campaign.GetByID)
 		campaigns.POST("", middleware.RequireRole(middleware.RoleAdmin, middleware.RoleMarketing), h.Campaign.Create)
 		campaigns.POST("/:id/submit-approval", middleware.RequireRole(middleware.RoleAdmin, middleware.RoleMarketing), h.Campaign.SubmitApproval)

@@ -98,5 +98,6 @@ docker compose up --build
 ## 📚 Detailed Documentation
 
 * 📖 **[Backend Details & API Schema](file:///d:/wss-builder/backend/README.md)**: Explore the endpoint table, authentication flow, asynq workers list, and validation payloads.
+* 🚀 **[Panduan Outbound Media & Multi-Device Rotation](file:///d:/wss-builder/docs/PANDUAN_FITUR_MEDIA_DAN_ROTASI.md)**: Panduan teknis lengkap pengiriman media (gambar, dokumen, audio, video) dan sistem rotasi perangkat anti-ban.
 * 🖥️ **[Frontend Architecture](file:///d:/wss-builder/frontend/README.md)**: Explore the UI components structure, state store slices, and RTK query APIs.
 * 📘 **[Terminal Execution Guide](file:///d:/wss-builder/docs/run-guide.md)**: Step-by-step instructions on troubleshooting Redis, SQLite, and whatsmeow connections.

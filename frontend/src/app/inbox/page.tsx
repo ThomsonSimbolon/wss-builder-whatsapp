@@ -19,6 +19,12 @@ import {
   Check,
   Tag,
   AlertTriangle,
+  Paperclip,
+  Image as ImageIcon,
+  FileText,
+  Download,
+  Film,
+  Music,
 } from 'lucide-react';
 import { FormEvent, useMemo, useState } from 'react';
 import { PageHeader } from '@/components/common/PageHeader';
@@ -33,10 +39,12 @@ import {
   useAssignConversationMutation,
   useResolveConversationMutation,
   Conversation,
+  Message,
 } from '@/store/api/inboxApi';
 import { useGetQuickRepliesQuery } from '@/store/api/quickReplyApi';
 import { useGetUsersQuery } from '@/store/api/userApi';
 import { useGetDevicesQuery } from '@/store/api/deviceApi';
+import { useUploadMediaMutation } from '@/store/api/mediaApi';
 import {
   useSummarizeChatMutation,
   useGetSmartRepliesMutation,
@@ -45,6 +53,57 @@ import {
 } from '@/store/api/aiApi';
 import { InboxSidebarItemSkeleton, ChatMessageListSkeleton } from '@/components/common/Skeleton';
 import { getFriendlyErrorMessage } from '@/utils/friendlyError';
+
+function RenderMessageContent({ msg }: { msg: Message }) {
+  const mediaUrl = msg.media_url ? (
+    msg.media_url.startsWith('http://') || msg.media_url.startsWith('https://')
+      ? msg.media_url
+      : `${(process.env.NEXT_PUBLIC_API_BASE_URL || '').replace(/\/$/, '')}${msg.media_url.startsWith('/') ? '' : '/'}${msg.media_url}`
+  ) : null;
+
+  return (
+    <div className="flex flex-col gap-2">
+      {msg.type === 'image' && mediaUrl && (
+        <a href={mediaUrl} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-md border border-black/10">
+          <img src={mediaUrl} alt="Attachment" className="max-h-64 max-w-full rounded-md object-contain hover:opacity-95 transition-opacity" />
+        </a>
+      )}
+
+      {msg.type === 'video' && mediaUrl && (
+        <video controls src={mediaUrl} className="max-h-64 max-w-full rounded-md" />
+      )}
+
+      {msg.type === 'audio' && mediaUrl && (
+        <audio controls src={mediaUrl} className="w-full max-w-xs my-1" />
+      )}
+
+      {msg.type === 'document' && mediaUrl && (
+        <a
+          href={mediaUrl}
+          target="_blank"
+          rel="noreferrer"
+          download
+          className="flex items-center gap-2.5 rounded-lg border border-line/40 bg-surface/50 p-2.5 hover:bg-surface transition-colors"
+        >
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-accent/15 text-accent">
+            <FileText size={18} />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-xs font-semibold truncate text-ink">
+              {msg.media_url?.split('/').pop() || 'Dokumen'}
+            </p>
+            <span className="text-[10px] text-ink/50 uppercase">Unduh Dokumen</span>
+          </div>
+          <Download size={14} className="text-ink/40 shrink-0" />
+        </a>
+      )}
+
+      {msg.body && msg.body !== '[Gambar]' && msg.body !== '[Dokumen]' && msg.body !== '[Pesan Suara]' && msg.body !== '[Video]' && (
+        <div className="whitespace-pre-wrap leading-relaxed">{msg.body}</div>
+      )}
+    </div>
+  );
+}
 
 export default function InboxPage() {
   const currentUser = useAppSelector((state) => state.auth.user);
@@ -74,6 +133,7 @@ export default function InboxPage() {
   const { data: quickRepliesData } = useGetQuickRepliesQuery();
 
   const [sendMessage, { isLoading: sending }] = useSendMessageMutation();
+  const [uploadMedia, { isLoading: uploadingMedia }] = useUploadMediaMutation();
   const [assignConversation, { isLoading: assigning }] = useAssignConversationMutation();
   const [resolveConversation, { isLoading: resolving }] = useResolveConversationMutation();
   const [summarizeChat, { isLoading: summarizing }] = useSummarizeChatMutation();
@@ -83,6 +143,12 @@ export default function InboxPage() {
   const [selectedConvId, setSelectedConvId] = useState<number | null>(null);
   const [mobileView, setMobileView] = useState<'list' | 'chat'>('list');
   const [replyText, setReplyText] = useState('');
+  const [attachedMedia, setAttachedMedia] = useState<{
+    url: string;
+    filename: string;
+    type: 'image' | 'document' | 'audio' | 'video';
+    size: number;
+  } | null>(null);
   const [isInternalNote, setIsInternalNote] = useState(false);
   const [showQuickReplyPopup, setShowQuickReplyPopup] = useState(false);
   const [quickReplyFilter, setQuickReplyFilter] = useState('');
@@ -126,17 +192,42 @@ export default function InboxPage() {
     );
   }, [quickReplies, quickReplyFilter]);
 
+  async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const res = await uploadMedia(formData).unwrap();
+      if (res?.data) {
+        setAttachedMedia({
+          url: res.data.url,
+          filename: res.data.filename,
+          type: res.data.type,
+          size: res.data.size,
+        });
+      }
+    } catch (err) {
+      alert(getFriendlyErrorMessage(err, lang === 'id' ? 'Gagal mengunggah file media' : 'Failed to upload media file', lang));
+    } finally {
+      e.target.value = '';
+    }
+  }
+
   async function handleSendMessage(event: FormEvent) {
     event.preventDefault();
-    if (!selectedConvId || !replyText.trim() || sending) return;
+    if (!selectedConvId || (!replyText.trim() && !attachedMedia) || sending || uploadingMedia) return;
 
     try {
       await sendMessage({
         conversationId: selectedConvId,
         body: replyText.trim(),
+        type: attachedMedia ? attachedMedia.type : 'text',
+        media_url: attachedMedia ? attachedMedia.url : undefined,
         is_internal_note: isInternalNote,
       }).unwrap();
       setReplyText('');
+      setAttachedMedia(null);
       setIsInternalNote(false);
       setShowQuickReplyPopup(false);
     } catch (err) {
@@ -603,10 +694,13 @@ export default function InboxPage() {
                               : 'bg-accent text-white rounded-tr-none'
                           }`}
                         >
-                          <div className="whitespace-pre-wrap leading-relaxed">{msg.body}</div>
-                          <div className={`mt-1 flex items-center justify-between gap-3 text-[10px] ${
-                            isNote ? 'text-amber-800/80' : isInbound ? 'text-ink/40' : 'text-white/70'
-                          }`}>
+                          <RenderMessageContent msg={msg} />
+
+                          <div
+                            className={`mt-1 flex items-center justify-between gap-3 text-[10px] ${
+                              isNote ? 'text-amber-800/80' : isInbound ? 'text-ink/40' : 'text-white/70'
+                            }`}
+                          >
                             <span>
                               {isNote
                                 ? `${msg.sender_name || (lang === 'id' ? 'Agen' : 'Agent')} [${lang === 'id' ? 'Catatan' : 'Note'}]`
@@ -689,7 +783,35 @@ export default function InboxPage() {
                       )}
                     </div>
 
+                    {attachedMedia && (
+                      <div className="mb-2 flex items-center gap-2 rounded-lg border border-accent/30 bg-accent/5 p-2 text-xs">
+                        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded bg-accent/20 text-accent">
+                          {attachedMedia.type === 'image' ? <ImageIcon size={14} /> : <FileText size={14} />}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="truncate font-medium text-ink">{attachedMedia.filename}</p>
+                          <span className="text-[10px] text-ink/50">{(attachedMedia.size / 1024).toFixed(1)} KB</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setAttachedMedia(null)}
+                          className="flex h-5 w-5 items-center justify-center rounded-full hover:bg-surface text-ink/50 hover:text-red-500"
+                        >
+                          <X size={12} />
+                        </button>
+                      </div>
+                    )}
+
                     <form onSubmit={handleSendMessage} className="flex gap-2 items-end">
+                      <label className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-md border border-line text-ink/60 hover:bg-surface hover:text-accent transition-colors" title={lang === 'id' ? 'Lampirkan file' : 'Attach file'}>
+                        <input
+                          type="file"
+                          className="hidden"
+                          onChange={handleFileUpload}
+                          accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.csv,audio/*,video/*"
+                        />
+                        {uploadingMedia ? <Loader2 size={16} className="animate-spin text-accent" /> : <Paperclip size={16} />}
+                      </label>
                       <div className="flex-1 flex flex-col gap-1">
                         <div className="flex items-center gap-2 px-1">
                           <label className="flex items-center gap-1.5 cursor-pointer text-[11px] font-semibold select-none">
@@ -721,7 +843,7 @@ export default function InboxPage() {
                       </div>
                       <button
                         type="submit"
-                        disabled={sending || !replyText.trim()}
+                        disabled={sending || (!replyText.trim() && !attachedMedia) || uploadingMedia}
                         className={`h-10 w-10 shrink-0 flex items-center justify-center rounded-md text-white shadow-sm disabled:opacity-60 transition-colors ${
                           isInternalNote ? 'bg-amber-600' : 'bg-accent'
                         }`}
@@ -846,7 +968,7 @@ export default function InboxPage() {
                                 : 'bg-accent text-white rounded-tr-none'
                             }`}
                           >
-                            <div className="whitespace-pre-wrap leading-relaxed">{msg.body}</div>
+                            <RenderMessageContent msg={msg} />
 
                             <div
                               className={`mt-1 flex items-center justify-between gap-3 text-[10px] ${
@@ -896,8 +1018,6 @@ export default function InboxPage() {
                         </div>
                       ) : null}
 
-
-
                       {/* AI Smart Replies Suggestions Bar */}
                       <div className="mb-2.5 flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
                         <button
@@ -941,7 +1061,36 @@ export default function InboxPage() {
                         )}
                       </div>
 
+                      {attachedMedia && (
+                        <div className="mb-2.5 flex items-center gap-2.5 rounded-lg border border-accent/30 bg-accent/5 p-2 text-xs">
+                          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-accent/20 text-accent">
+                            {attachedMedia.type === 'image' ? <ImageIcon size={16} /> : <FileText size={16} />}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="truncate font-medium text-ink">{attachedMedia.filename}</p>
+                            <span className="text-[10px] text-ink/50">{(attachedMedia.size / 1024).toFixed(1)} KB</span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setAttachedMedia(null)}
+                            className="flex h-6 w-6 items-center justify-center rounded-full hover:bg-surface text-ink/50 hover:text-red-500"
+                            title={lang === 'id' ? 'Hapus lampiran' : 'Remove attachment'}
+                          >
+                            <X size={14} />
+                          </button>
+                        </div>
+                      )}
+
                       <form onSubmit={handleSendMessage} className="flex gap-2 items-end">
+                        <label className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-md border border-line text-ink/60 hover:bg-surface hover:text-accent transition-colors" title={lang === 'id' ? 'Lampirkan file' : 'Attach file'}>
+                          <input
+                            type="file"
+                            className="hidden"
+                            onChange={handleFileUpload}
+                            accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.csv,audio/*,video/*"
+                          />
+                          {uploadingMedia ? <Loader2 size={16} className="animate-spin text-accent" /> : <Paperclip size={16} />}
+                        </label>
                         <div className="flex-1 flex flex-col gap-1.5">
                           {/* Internal Note Toggle */}
                           <div className="flex items-center gap-2 px-1">
@@ -976,7 +1125,7 @@ export default function InboxPage() {
                         </div>
                         <button
                           type="submit"
-                          disabled={sending || !replyText.trim()}
+                          disabled={sending || (!replyText.trim() && !attachedMedia) || uploadingMedia}
                           className={`h-10 w-10 shrink-0 flex items-center justify-center rounded-md text-white shadow-sm disabled:opacity-60 transition-colors duration-200 ${
                             isInternalNote
                               ? 'bg-amber-600 hover:bg-amber-700'

@@ -112,7 +112,13 @@ func (di *DeviceInfo) GetWarmupDailyLimit() int {
 	case daysActive < 30:
 		return 100  // Month 1: max 100 messages/day
 	default:
-		return di.DailyLimit // Use configured limit
+		if di.DailyLimit <= 0 {
+			return DefaultDailyLimit
+		}
+		if di.DailyLimit > MaxDailyLimit {
+			return MaxDailyLimit
+		}
+		return di.DailyLimit
 	}
 }
 

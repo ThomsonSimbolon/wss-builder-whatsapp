@@ -147,7 +147,30 @@ Base URL: `http://localhost:8080/api/v1`
 | POST | `/inbox/:id/assign` | Assign to CS agent |
 | POST | `/inbox/:id/resolve` | Mark resolved |
 | GET | `/inbox/:id/messages` | Paginated message list |
-| POST | `/inbox/:id/messages` | Send reply (via Asynq worker) |
+| POST | `/inbox/:id/messages` | Send reply text or media (via Asynq worker) |
+
+### 📸 Media Upload (Admin, CS, Marketing)
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| POST | `/media/upload` | Upload media attachment (image, doc, audio, video max 25MB) |
+| GET | `/uploads/*` | Static file delivery for uploaded attachments |
+
+### 📢 Campaigns & Blast (Admin, Marketing, Supervisor)
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/campaigns` | List all broadcast campaigns |
+| GET | `/campaigns/rotation` | Live quota and anti-ban rotation status for connected devices |
+| GET | `/campaigns/:id` | Detail campaign and live recipient delivery logs |
+| POST | `/campaigns` | Create draft campaign (supports media attachment & multi-device rotation) |
+| POST | `/campaigns/:id/submit-approval` | Submit campaign for approval |
+| POST | `/campaigns/:id/approve` | Approve campaign (Admin/Supervisor) |
+| POST | `/campaigns/:id/reject` | Reject campaign (Admin/Supervisor) |
+| POST | `/campaigns/:id/start` | Start/run campaign delivery |
+| POST | `/campaigns/:id/pause` | Pause running campaign |
+| POST | `/campaigns/:id/resume` | Resume paused campaign |
+| DELETE | `/campaigns/:id` | Delete campaign |
+
+> 📖 **Panduan Fitur Lanjutan:** Baca panduan detail arsitektur media dan rotasi multi-device di [PANDUAN_FITUR_MEDIA_DAN_ROTASI.md](../docs/PANDUAN_FITUR_MEDIA_DAN_ROTASI.md).
 
 ### 🔔 Notifications (Admin+CS)
 | Method | Endpoint | Description |

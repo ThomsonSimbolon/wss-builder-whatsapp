@@ -27,9 +27,9 @@ type assignRequest struct {
 }
 
 type sendMessageRequest struct {
-	Type           string `json:"type"  binding:"required,oneof=text image document audio"`
+	Type           string `json:"type"  binding:"required,oneof=text image document audio video"`
 	Body           string `json:"body"  binding:"required_if=Type text"`
-	MediaURL       string `json:"media_url" binding:"required_if=Type image,required_if=Type document,required_if=Type audio"`
+	MediaURL       string `json:"media_url" binding:"required_if=Type image,required_if=Type document,required_if=Type audio,required_if=Type video"`
 	IsInternalNote bool   `json:"is_internal_note"`
 }
 

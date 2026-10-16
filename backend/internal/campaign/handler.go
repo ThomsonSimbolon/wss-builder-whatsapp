@@ -124,14 +124,18 @@ type recipientInput struct {
 }
 
 type createRequest struct {
-	Name        string           `json:"name" binding:"required,min=1,max=255"`
-	DeviceID    uint             `json:"deviceId" binding:"required"`
-	TemplateID  *uint            `json:"templateId,omitempty"`
-	Content     string           `json:"content" binding:"required,min=1"`
-	ScheduledAt *string          `json:"scheduledAt,omitempty"` // ISO8601 string
-	DelayMin    int              `json:"delayMin"`
-	DelayMax    int              `json:"delayMax"`
-	Recipients  []recipientInput `json:"recipients" binding:"required,min=1"`
+	Name          string           `json:"name" binding:"required,min=1,max=255"`
+	DeviceID      uint             `json:"deviceId"` // optional if rotateDevices is true
+	RotateDevices bool             `json:"rotateDevices"`
+	DevicePool    string           `json:"devicePool"` // comma-separated e.g. "1,2,5"
+	TemplateID    *uint            `json:"templateId,omitempty"`
+	Content       string           `json:"content" binding:"required,min=1"`
+	ScheduledAt   *string          `json:"scheduledAt,omitempty"` // ISO8601 string
+	DelayMin      int              `json:"delayMin"`
+	DelayMax      int              `json:"delayMax"`
+	MediaType     string           `json:"mediaType,omitempty"`
+	MediaURL      string           `json:"mediaUrl,omitempty"`
+	Recipients    []recipientInput `json:"recipients" binding:"required,min=1"`
 }
 
 // Response DTOs
@@ -139,6 +143,8 @@ type CampaignResponse struct {
 	ID              uint                `json:"id"`
 	Name            string              `json:"name"`
 	DeviceID        uint                `json:"deviceId"`
+	RotateDevices   bool                `json:"rotateDevices"`
+	DevicePool      string              `json:"devicePool,omitempty"`
 	TemplateID      *uint               `json:"templateId,omitempty"`
 	Content         string              `json:"content"`
 	Status          string              `json:"status"`
@@ -152,6 +158,8 @@ type CampaignResponse struct {
 	Failed          int                 `json:"failed"`
 	DelayMin        int                 `json:"delayMin"`
 	DelayMax        int                 `json:"delayMax"`
+	MediaType       string              `json:"mediaType,omitempty"`
+	MediaURL        string              `json:"mediaUrl,omitempty"`
 	CreatedAt       string              `json:"createdAt"`
 	UpdatedAt       string              `json:"updatedAt"`
 	Recipients      []RecipientResponse `json:"recipients,omitempty"`
@@ -160,6 +168,7 @@ type CampaignResponse struct {
 type RecipientResponse struct {
 	ID         uint    `json:"id"`
 	CampaignID uint    `json:"campaignId"`
+	DeviceID   *uint   `json:"deviceId,omitempty"`
 	Phone      string  `json:"phone"`
 	Name       string  `json:"name"`
 	Status     string  `json:"status"`
@@ -184,6 +193,8 @@ func toCampaignResponse(c *Campaign, recipients []CampaignRecipient) CampaignRes
 		ID:              c.ID,
 		Name:            c.Name,
 		DeviceID:        c.DeviceID,
+		RotateDevices:   c.RotateDevices,
+		DevicePool:      c.DevicePool,
 		TemplateID:      c.TemplateID,
 		Content:         c.Content,
 		Status:          c.Status,
@@ -197,6 +208,8 @@ func toCampaignResponse(c *Campaign, recipients []CampaignRecipient) CampaignRes
 		Failed:          c.Failed,
 		DelayMin:        c.DelayMin,
 		DelayMax:        c.DelayMax,
+		MediaType:       c.MediaType,
+		MediaURL:        c.MediaURL,
 		CreatedAt:       c.CreatedAt.Format(time.RFC3339),
 		UpdatedAt:       c.UpdatedAt.Format(time.RFC3339),
 	}
@@ -212,6 +225,7 @@ func toCampaignResponse(c *Campaign, recipients []CampaignRecipient) CampaignRes
 			res.Recipients[i] = RecipientResponse{
 				ID:         r.ID,
 				CampaignID: r.CampaignID,
+				DeviceID:   r.DeviceID,
 				Phone:      r.Phone,
 				Name:       r.Name,
 				Status:     r.Status,
@@ -342,14 +356,18 @@ func (h *Handler) Create(c *gin.Context) {
 	}
 
 	campaign, err := h.svc.CreateCampaign(CreateInput{
-		Name:        req.Name,
-		DeviceID:    req.DeviceID,
-		TemplateID:  req.TemplateID,
-		Content:     req.Content,
-		ScheduledAt: scheduledAt,
-		DelayMin:    delayMin,    // Use validated delay values
-		DelayMax:    delayMax,    // Use validated delay values
-		Recipients:  recList,
+		Name:          req.Name,
+		DeviceID:      req.DeviceID,
+		RotateDevices: req.RotateDevices,
+		DevicePool:    req.DevicePool,
+		TemplateID:    req.TemplateID,
+		Content:       req.Content,
+		ScheduledAt:   scheduledAt,
+		DelayMin:      delayMin, // Use validated delay values
+		DelayMax:      delayMax, // Use validated delay values
+		MediaType:     req.MediaType,
+		MediaURL:      req.MediaURL,
+		Recipients:    recList,
 	})
 	if err != nil {
 		response.BadRequest(c, err.Error())
@@ -546,6 +564,16 @@ func (h *Handler) Reject(c *gin.Context) {
 	}
 
 	response.SuccessWithMessage(c, toCampaignResponse(campaign, nil), "kampanye telah ditolak")
+}
+
+// GetRotationStatus returns live rotation and quota status for all connected devices.
+func (h *Handler) GetRotationStatus(c *gin.Context) {
+	status, err := h.svc.GetRotationStatus()
+	if err != nil {
+		response.BadRequest(c, err.Error())
+		return
+	}
+	response.Success(c, status)
 }
 
 func parseID(c *gin.Context, paramName string) (uint, error) {

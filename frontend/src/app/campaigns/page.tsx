@@ -2,7 +2,8 @@
 
 import {
   AlertCircle, CheckCircle2, Clipboard, Clock, FileSpreadsheet, Loader2,
-  Pause, Play, Plus, RefreshCw, Send, Trash2, User, X, Check, XCircle, Users, Tag, Star
+  Pause, Play, Plus, RefreshCw, Send, Trash2, User, X, Check, XCircle, Users, Tag, Star,
+  Paperclip, Image as ImageIcon, FileText, Film, Music, RotateCw, Smartphone
 } from 'lucide-react';
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
@@ -12,11 +13,13 @@ import { RoleGate } from '@/components/common/RoleGate';
 import { CampaignListItemSkeleton } from '@/components/common/Skeleton';
 import { useGetDevicesQuery } from '@/store/api/deviceApi';
 import { useGetTemplatesQuery } from '@/store/api/templateApi';
+import { useUploadMediaMutation, MediaUploadResponse } from '@/store/api/mediaApi';
 import {
   useCreateCampaignMutation,
   useDeleteCampaignMutation,
   useGetCampaignQuery,
   useGetCampaignsQuery,
+  useGetRotationStatusQuery,
   usePauseCampaignMutation,
   useResumeCampaignMutation,
   useStartCampaignMutation,
@@ -47,6 +50,7 @@ export default function CampaignsPage() {
   const { data: devicesData } = useGetDevicesQuery();
   const { data: templatesData } = useGetTemplatesQuery();
   const { data: contactsData } = useGetContactsQuery();
+  const { data: rotationData } = useGetRotationStatusQuery();
 
   // Mutations
   const [createCampaign, { isLoading: creating }] = useCreateCampaignMutation();
@@ -58,6 +62,7 @@ export default function CampaignsPage() {
   const [approveCampaign, { isLoading: approvingCampaign }] = useApproveCampaignMutation();
   const [rejectCampaign, { isLoading: rejectingCampaign }] = useRejectCampaignMutation();
   const [getContactRecipients, { isLoading: loadingContactsRecipients }] = useGetRecipientsMutation();
+  const [uploadMedia, { isLoading: uploadingMedia }] = useUploadMediaMutation();
 
   // States
   const [selectedCampaignId, setSelectedCampaignId] = useState<number | null>(null);
@@ -75,11 +80,15 @@ export default function CampaignsPage() {
   const [step, setStep] = useState(1);
   const [campaignName, setCampaignName] = useState('');
   const [selectedDeviceId, setSelectedDeviceId] = useState<string>('');
+  const [rotateDevices, setRotateDevices] = useState(false);
+  const [selectedDevicePool, setSelectedDevicePool] = useState<number[]>([]);
   const [delayMin, setDelayMin] = useState(5);
   const [delayMax, setDelayMax] = useState(15);
   const [scheduleTime, setScheduleTime] = useState('');
   const [messageContent, setMessageContent] = useState('');
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>('');
+  const [campaignMedia, setCampaignMedia] = useState<MediaUploadResponse | null>(null);
+  const [mediaUploadError, setMediaUploadError] = useState<string | null>(null);
   const [recipientInputText, setRecipientInputText] = useState('');
   const [parsedRecipients, setParsedRecipients] = useState<{ phone: string; name: string }[]>([]);
   const [recipientSearchTerm, setRecipientSearchTerm] = useState('');
@@ -103,6 +112,8 @@ export default function CampaignsPage() {
   const connectedDevices = useMemo(() => {
     return devices.filter((d) => d.status.toLowerCase() === 'connected');
   }, [devices]);
+
+  const rotationDevices = rotationData?.data ?? [];
 
   // Filter parsed recipients for displaying in list/search
   const filteredRecipients = useMemo(() => {
@@ -230,13 +241,42 @@ export default function CampaignsPage() {
     }
   }
 
+  // Handle media file upload for blast
+  async function handleMediaUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (file.size > 25 * 1024 * 1024) {
+      setMediaUploadError('Ukuran file maksimal 25 MB');
+      return;
+    }
+
+    setMediaUploadError(null);
+    const formData = new FormData();
+    formData.append('file', file);
+
+    try {
+      const res = await uploadMedia(formData).unwrap();
+      if (res?.data) {
+        setCampaignMedia(res.data);
+      }
+    } catch (err) {
+      setMediaUploadError(getErrorMessage(err, 'Gagal mengunggah media lampiran.'));
+    }
+  }
+
   // Submit wizard to create campaign
   async function handleSubmitCampaign() {
     setError(null);
     setNotice(null);
 
-    if (!campaignName.trim() || !selectedDeviceId || !messageContent.trim()) {
+    if (!campaignName.trim() || (!rotateDevices && !selectedDeviceId) || !messageContent.trim()) {
       setError('Nama, perangkat, dan isi template pesan wajib ditentukan.');
+      return;
+    }
+
+    if (rotateDevices && connectedDevices.length === 0) {
+      setError('Tidak ada perangkat terhubung untuk rotasi multi-device.');
       return;
     }
 
@@ -245,15 +285,23 @@ export default function CampaignsPage() {
       return;
     }
 
+    const effectiveDeviceId = rotateDevices
+      ? (selectedDevicePool[0] || (connectedDevices[0] ? Number(connectedDevices[0].ID) : 0))
+      : Number(selectedDeviceId);
+
     try {
       await createCampaign({
         name: campaignName,
-        deviceId: Number(selectedDeviceId),
+        deviceId: effectiveDeviceId,
+        rotateDevices: rotateDevices,
+        devicePool: rotateDevices && selectedDevicePool.length > 0 ? selectedDevicePool.join(',') : undefined,
         templateId: selectedTemplateId ? Number(selectedTemplateId) : undefined,
         content: messageContent,
         scheduledAt: scheduleTime ? new Date(scheduleTime).toISOString() : undefined,
         delayMin: Number(delayMin),
         delayMax: Number(delayMax),
+        mediaType: campaignMedia?.type,
+        mediaUrl: campaignMedia?.url,
         recipients: parsedRecipients,
       }).unwrap();
 
@@ -270,11 +318,15 @@ export default function CampaignsPage() {
     setStep(1);
     setCampaignName('');
     setSelectedDeviceId('');
+    setRotateDevices(false);
+    setSelectedDevicePool([]);
     setDelayMin(5);
     setDelayMax(15);
     setScheduleTime('');
     setMessageContent('');
     setSelectedTemplateId('');
+    setCampaignMedia(null);
+    setMediaUploadError(null);
     setRecipientInputText('');
     setParsedRecipients([]);
     setRecipientSearchTerm('');
@@ -461,7 +513,14 @@ export default function CampaignsPage() {
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div>
-                            <h3 className="font-medium text-sm text-ink">{camp.name}</h3>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <h3 className="font-medium text-sm text-ink">{camp.name}</h3>
+                              {camp.rotateDevices && (
+                                <span className="flex items-center gap-1 rounded bg-indigo-50 border border-indigo-200 px-1.5 py-0.5 text-[9px] font-semibold text-indigo-700">
+                                  <RotateCw size={9} /> Rotasi Multi-Device
+                                </span>
+                              )}
+                            </div>
                             <p className="text-xs text-ink/45 mt-0.5">
                               Dibuat: {new Date(camp.createdAt).toLocaleDateString('id-ID', { hour: '2-digit', minute: '2-digit' })}
                             </p>
@@ -670,7 +729,14 @@ export default function CampaignsPage() {
                   <div className="p-5 flex flex-col gap-4 flex-1">
                     <div>
                       <div className="flex items-center justify-between gap-2">
-                        <h3 className="font-semibold text-sm text-ink">{selectedCampaign.name}</h3>
+                        <div className="flex flex-col">
+                          <h3 className="font-semibold text-sm text-ink">{selectedCampaign.name}</h3>
+                          <span className="text-[10px] text-ink/50 mt-0.5">
+                            {selectedCampaign.rotateDevices
+                              ? `Rotasi Multi-Device ${selectedCampaign.devicePool ? `(Pool: ${selectedCampaign.devicePool})` : '(Semua Terhubung)'}`
+                              : `Perangkat ID: #${selectedCampaign.deviceId}`}
+                          </span>
+                        </div>
                         <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full border border-line bg-surface">
                           {selectedCampaign.approvalStatus || selectedCampaign.status}
                         </span>
@@ -684,6 +750,22 @@ export default function CampaignsPage() {
                       <p className="text-xs text-ink/65 mt-2 border-b border-line pb-3 leading-relaxed">
                         {selectedCampaign.content}
                       </p>
+                      {selectedCampaign.mediaUrl && (
+                        <div className="mt-2 flex items-center justify-between rounded-md bg-surface p-2 border border-line text-xs">
+                          <div className="flex items-center gap-2 overflow-hidden">
+                            <Paperclip size={13} className="text-accent shrink-0" />
+                            <span className="font-semibold text-ink capitalize text-[11px]">{selectedCampaign.mediaType || 'Media'}:</span>
+                            <a
+                              href={selectedCampaign.mediaUrl.startsWith('/uploads') ? `${process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8080'}${selectedCampaign.mediaUrl}` : selectedCampaign.mediaUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-accent hover:underline text-[11px] truncate"
+                            >
+                              Lihat File Lampiran
+                            </a>
+                          </div>
+                        </div>
+                      )}
                     </div>
 
                     <div className="flex flex-col gap-2 flex-1">
@@ -699,7 +781,14 @@ export default function CampaignsPage() {
                           <div key={rec.id} className="p-3 flex items-center justify-between gap-2">
                             <div>
                               <p className="font-medium text-ink">{rec.name || 'Tanpa Nama'}</p>
-                              <p className="text-ink/50 text-[10px] mt-0.5">{rec.phone}</p>
+                              <div className="flex items-center gap-1.5 mt-0.5">
+                                <span className="text-ink/50 text-[10px]">{rec.phone}</span>
+                                {rec.deviceId && (
+                                  <span className="rounded bg-indigo-50 border border-indigo-200 px-1 py-0.2 text-[9px] font-mono text-indigo-700">
+                                    Dev #{rec.deviceId}
+                                  </span>
+                                )}
+                              </div>
                             </div>
 
                             <div className="flex flex-col items-end gap-1">
@@ -809,27 +898,130 @@ export default function CampaignsPage() {
                       />
                     </label>
 
-                    <label className="flex flex-col gap-1.5 text-sm font-medium text-ink">
-                      Perangkat Pengirim (WhatsApp)
-                      <select
-                        required
-                        className="h-10 rounded-md border border-line bg-white px-3 text-sm outline-none focus:border-accent"
-                        value={selectedDeviceId}
-                        onChange={(e) => setSelectedDeviceId(e.target.value)}
-                      >
-                        <option value="">-- Pilih Perangkat Terhubung --</option>
-                        {connectedDevices.map((d) => (
-                          <option key={d.ID} value={d.ID}>
-                            {d.name} ({d.phone || 'no phone'})
-                          </option>
-                        ))}
-                      </select>
-                      {connectedDevices.length === 0 && (
-                        <span className="text-[11px] text-amber-700">
-                          *Tidak ada perangkat yang terhubung. Hubungkan perangkat Anda di menu <b>Devices</b> terlebih dahulu.
+                    {/* Device Selection & Multi-Device Rotation Toggle */}
+                    <div className="rounded-lg border border-line bg-surface/50 p-3.5 flex flex-col gap-2.5">
+                      <div className="flex items-center justify-between">
+                        <label className="flex items-center gap-2 text-xs font-semibold text-ink cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={rotateDevices}
+                            onChange={(e) => setRotateDevices(e.target.checked)}
+                            className="h-4 w-4 rounded border-line text-accent focus:ring-accent"
+                          />
+                          <RotateCw size={14} className={rotateDevices ? "text-accent animate-spin" : "text-ink/60"} style={{ animationDuration: '6s' }} />
+                          <span>Aktifkan Rotasi Multi-Device (Anti-Ban)</span>
+                        </label>
+                        <span className="text-[10px] font-medium text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                          Load Balancing
                         </span>
+                      </div>
+
+                      {rotateDevices ? (
+                        <div className="flex flex-col gap-2 mt-1">
+                          <p className="text-[11px] text-ink/60 leading-relaxed">
+                            Pesan blast akan didistribusikan secara otomatis ke perangkat aktif berdasarkan sisa kuota harian & level warmup anti-ban.
+                          </p>
+
+                          <div className="flex flex-col gap-1 max-h-44 overflow-y-auto divide-y divide-line border border-line rounded bg-white p-1">
+                            {connectedDevices.length === 0 ? (
+                              <div className="p-3 text-center text-xs text-amber-700">
+                                Tidak ada perangkat terhubung. Silakan hubungkan WhatsApp di menu Devices.
+                              </div>
+                            ) : (
+                              connectedDevices.map((d) => {
+                                const rot = rotationDevices.find((r) => r.device_id === d.ID);
+                                const isChecked = selectedDevicePool.length === 0 || selectedDevicePool.includes(d.ID);
+                                return (
+                                  <label
+                                    key={d.ID}
+                                    className="flex items-center justify-between p-2 hover:bg-surface/50 cursor-pointer rounded transition-colors text-xs"
+                                  >
+                                    <div className="flex items-center gap-2">
+                                      <input
+                                        type="checkbox"
+                                        checked={isChecked}
+                                        onChange={(e) => {
+                                          if (e.target.checked) {
+                                            setSelectedDevicePool((prev) => [...prev, d.ID]);
+                                          } else {
+                                            if (selectedDevicePool.length === 0) {
+                                              setSelectedDevicePool(connectedDevices.map((cd) => cd.ID).filter((id) => id !== d.ID));
+                                            } else {
+                                              setSelectedDevicePool((prev) => prev.filter((id) => id !== d.ID));
+                                            }
+                                          }
+                                        }}
+                                        className="h-3.5 w-3.5 rounded border-line text-accent"
+                                      />
+                                      <div>
+                                        <span className="font-medium text-ink">{d.name}</span>
+                                        <span className="text-[10px] text-ink/50 ml-1.5 font-mono">({d.phone || 'no phone'})</span>
+                                      </div>
+                                    </div>
+
+                                    <div className="flex items-center gap-2">
+                                      {rot ? (
+                                        <div className="text-right">
+                                          <span className="text-[10px] font-medium text-ink/70">
+                                            Sisa: <b className="text-emerald-600">{rot.available}</b> / {rot.daily_limit}
+                                          </span>
+                                          <span className="text-[9px] text-ink/40 ml-1">
+                                            (Lv.{rot.warmup_level})
+                                          </span>
+                                        </div>
+                                      ) : (
+                                        <span className="text-[10px] text-emerald-600 font-medium">Aktif</span>
+                                      )}
+                                    </div>
+                                  </label>
+                                );
+                              })
+                            )}
+                          </div>
+                          <div className="flex justify-between items-center text-[10px] text-ink/50 px-0.5">
+                            <span>
+                              {selectedDevicePool.length === 0
+                                ? `Menggunakan seluruh (${connectedDevices.length}) perangkat terhubung.`
+                                : `${selectedDevicePool.length} dari ${connectedDevices.length} perangkat dipilih untuk rotasi.`}
+                            </span>
+                            {selectedDevicePool.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => setSelectedDevicePool([])}
+                                className="text-accent hover:underline font-medium"
+                              >
+                                Gunakan Semua
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex flex-col gap-1.5">
+                          <label className="text-xs font-medium text-ink">Perangkat Pengirim (WhatsApp Tunggal)</label>
+                          <select
+                            required={!rotateDevices}
+                            className="h-10 rounded-md border border-line bg-white px-3 text-sm outline-none focus:border-accent"
+                            value={selectedDeviceId}
+                            onChange={(e) => setSelectedDeviceId(e.target.value)}
+                          >
+                            <option value="">-- Pilih Perangkat Terhubung --</option>
+                            {connectedDevices.map((d) => {
+                              const rot = rotationDevices.find((r) => r.device_id === d.ID);
+                              return (
+                                <option key={d.ID} value={d.ID}>
+                                  {d.name} ({d.phone || 'no phone'}) {rot ? `— Sisa Kuota: ${rot.available}/${rot.daily_limit}` : ''}
+                                </option>
+                              );
+                            })}
+                          </select>
+                          {connectedDevices.length === 0 && (
+                            <span className="text-[11px] text-amber-700">
+                              *Tidak ada perangkat yang terhubung. Hubungkan perangkat Anda di menu <b>Devices</b> terlebih dahulu.
+                            </span>
+                          )}
+                        </div>
                       )}
-                    </label>
+                    </div>
 
                     <div className="grid grid-cols-2 gap-3 sm:gap-4">
                       <label className="flex flex-col gap-1.5 text-sm font-medium text-ink">
@@ -899,6 +1091,75 @@ export default function CampaignsPage() {
                         *Gunakan placeholder <b>{"{{name}}"}</b> untuk menyisipkan nama penerima secara otomatis.
                       </span>
                     </label>
+
+                    {/* Media Attachment Upload for Blast */}
+                    <div className="flex flex-col gap-2 rounded-lg border border-line bg-surface/40 p-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold text-ink flex items-center gap-1.5">
+                          <Paperclip size={14} className="text-accent" />
+                          Lampiran Media (Opsional)
+                        </span>
+                        <span className="text-[10px] text-ink/40">Maksimal 25MB (Gambar, Dokumen, Video, Audio)</span>
+                      </div>
+
+                      {campaignMedia ? (
+                        <div className="flex items-center justify-between rounded-md border border-line bg-white p-2.5">
+                          <div className="flex items-center gap-2.5 overflow-hidden">
+                            {campaignMedia.type === 'image' && (
+                              <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded border border-line bg-surface">
+                                <img
+                                  src={campaignMedia.url.startsWith('/uploads') ? `${process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:8080'}${campaignMedia.url}` : campaignMedia.url}
+                                  alt={campaignMedia.filename}
+                                  className="h-full w-full object-cover"
+                                />
+                              </div>
+                            )}
+                            {campaignMedia.type === 'document' && <FileText size={20} className="text-blue-600 shrink-0" />}
+                            {campaignMedia.type === 'video' && <Film size={20} className="text-purple-600 shrink-0" />}
+                            {campaignMedia.type === 'audio' && <Music size={20} className="text-emerald-600 shrink-0" />}
+                            <div className="overflow-hidden">
+                              <p className="truncate text-xs font-medium text-ink">{campaignMedia.filename}</p>
+                              <p className="text-[10px] text-ink/50 capitalize">
+                                {campaignMedia.type} • {(campaignMedia.size / 1024 / 1024).toFixed(2)} MB
+                              </p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setCampaignMedia(null)}
+                            className="rounded p-1 text-ink/40 hover:bg-surface hover:text-red-600 transition-colors"
+                            title="Hapus media"
+                          >
+                            <X size={15} />
+                          </button>
+                        </div>
+                      ) : (
+                        <label className="flex cursor-pointer flex-col items-center justify-center rounded-md border border-dashed border-line bg-white py-3 px-4 hover:border-accent hover:bg-accent/5 transition-colors">
+                          <input
+                            type="file"
+                            accept="image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.zip"
+                            className="hidden"
+                            onChange={handleMediaUpload}
+                            disabled={uploadingMedia}
+                          />
+                          {uploadingMedia ? (
+                            <div className="flex items-center gap-2 text-xs text-accent">
+                              <Loader2 size={15} className="animate-spin" />
+                              <span>Mengunggah file...</span>
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-2 text-xs text-ink/60">
+                              <Paperclip size={14} />
+                              <span>Klik untuk melampirkan Gambar, Brosur PDF, Audio atau Video</span>
+                            </div>
+                          )}
+                        </label>
+                      )}
+
+                      {mediaUploadError && (
+                        <p className="text-[11px] text-red-600">{mediaUploadError}</p>
+                      )}
+                    </div>
                   </>
                 )}
 
