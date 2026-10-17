@@ -42,6 +42,15 @@ type forgotPasswordRequest struct {
 	Email string `json:"email" binding:"required,email"`
 }
 
+type sendOTPRequest struct {
+	Email string `json:"email" binding:"required,email"`
+}
+
+type verifyOTPRequest struct {
+	Email string `json:"email" binding:"required,email"`
+	Code  string `json:"code"  binding:"required,len=6"`
+}
+
 // ─── Handlers ─────────────────────────────────────────────────────────────────
 
 // Login godoc
@@ -63,22 +72,25 @@ func (h *Handler) Login(c *gin.Context) {
 		return
 	}
 
-	result, err := h.svc.Login(req.Email, req.Password)
+	result, err := h.svc.Login(c.Request.Context(), req.Email, req.Password)
 	if err != nil {
 		if errors.Is(err, ErrInvalidCredentials) {
-			response.Unauthorized(c, "Invalid email or password")
+			response.Unauthorized(c, "Email atau kata sandi tidak cocok. Mohon periksa kembali.")
+			return
+		}
+		if errors.Is(err, ErrUserNotFound) {
+			response.Unauthorized(c, "Akun tidak ditemukan atau berstatus tidak aktif.")
+			return
+		}
+		if errors.Is(err, ErrRateLimitCooldown) || errors.Is(err, ErrRateLimitExceeded) {
+			response.BadRequest(c, err.Error())
 			return
 		}
 		response.InternalError(c)
 		return
 	}
 
-	// Audit login activity
-	if result.User != nil {
-		settings.LogActivityGlobal(c, result.User.ID, result.User.Email, "LOGIN", "Successful login", c.ClientIP(), c.Request.UserAgent())
-	}
-
-	response.Success(c, result)
+	response.SuccessWithMessage(c, result, "Kredensial valid. Kode OTP telah dikirim ke email Anda.")
 }
 
 // Logout godoc
@@ -227,6 +239,89 @@ func (h *Handler) RevokeSession(c *gin.Context) {
 	response.SuccessWithMessage(c, nil, "Sesi berhasil dicabut")
 }
 
+// SendOTP godoc
+// @Summary     Send Login OTP
+// @Description Send a 6-digit OTP to the user's email via Resend
+// @Tags        auth
+// @Accept      json
+// @Produce     json
+// @Param       body body sendOTPRequest true "Email address"
+// @Success     200  {object} map[string]interface{}
+// @Failure     422  {object} response.errorResponse
+// @Failure     429  {object} response.errorResponse
+// @Failure     404  {object} response.errorResponse
+// @Router      /auth/otp/send [post]
+func (h *Handler) SendOTP(c *gin.Context) {
+	var req sendOTPRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.ValidationError(c, validator.ExtractErrors(err))
+		return
+	}
+
+	if err := h.svc.SendLoginOTP(c.Request.Context(), req.Email); err != nil {
+		if errors.Is(err, ErrUserNotFound) {
+			response.NotFound(c, "Akun dengan email tersebut")
+			return
+		}
+		if errors.Is(err, ErrRateLimitCooldown) || errors.Is(err, ErrRateLimitExceeded) {
+			response.BadRequest(c, err.Error())
+			return
+		}
+		response.InternalError(c)
+		return
+	}
+
+	response.SuccessWithMessage(c, gin.H{
+		"email":      req.Email,
+		"expires_in": 300,
+	}, "Kode verifikasi OTP berhasil dikirim ke email Anda")
+}
+
+// VerifyOTP godoc
+// @Summary     Verify Login OTP
+// @Description Validate the 6-digit OTP and login. Returns JWT access and refresh tokens.
+// @Tags        auth
+// @Accept      json
+// @Produce     json
+// @Param       body body verifyOTPRequest true "OTP verification payload"
+// @Success     200  {object} LoginResult
+// @Failure     422  {object} response.errorResponse
+// @Failure     400  {object} response.errorResponse
+// @Failure     403  {object} response.errorResponse
+// @Router      /auth/otp/verify [post]
+func (h *Handler) VerifyOTP(c *gin.Context) {
+	var req verifyOTPRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.ValidationError(c, validator.ExtractErrors(err))
+		return
+	}
+
+	result, err := h.svc.VerifyLoginOTP(c.Request.Context(), req.Email, req.Code)
+	if err != nil {
+		if errors.Is(err, ErrOTPExpired) || errors.Is(err, ErrInvalidOTP) {
+			response.BadRequest(c, err.Error())
+			return
+		}
+		if errors.Is(err, ErrTooManyAttempts) {
+			response.Forbidden(c, err.Error())
+			return
+		}
+		if errors.Is(err, ErrUserNotFound) {
+			response.NotFound(c, "User")
+			return
+		}
+		response.InternalError(c)
+		return
+	}
+
+	// Audit login activity
+	if result.User != nil {
+		settings.LogActivityGlobal(c, result.User.ID, result.User.Email, "LOGIN_OTP", "Successful OTP login via Resend", c.ClientIP(), c.Request.UserAgent())
+	}
+
+	response.Success(c, result)
+}
+
 // RegisterRoutes registers all auth routes onto the given router group.
 // The group should be the /api/v1 base group.
 func (h *Handler) RegisterRoutes(rg *gin.RouterGroup, authMW gin.HandlerFunc) {
@@ -235,6 +330,8 @@ func (h *Handler) RegisterRoutes(rg *gin.RouterGroup, authMW gin.HandlerFunc) {
 		auth.POST("/login", h.Login)
 		auth.POST("/refresh", h.Refresh)
 		auth.POST("/forgot-password", h.ForgotPassword)
+		auth.POST("/otp/send", h.SendOTP)
+		auth.POST("/otp/verify", h.VerifyOTP)
 
 		// Protected routes (require valid access token)
 		protected := auth.Group("", authMW)

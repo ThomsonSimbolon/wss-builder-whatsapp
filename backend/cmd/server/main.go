@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -34,6 +35,7 @@ import (
 	"github.com/wss-builder/backend/pkg/config"
 	"github.com/wss-builder/backend/pkg/database"
 	"github.com/wss-builder/backend/pkg/logger"
+	"github.com/wss-builder/backend/pkg/mail"
 	"github.com/wss-builder/backend/pkg/middleware"
 	"github.com/wss-builder/backend/pkg/sse"
 	"github.com/wss-builder/backend/pkg/validator"
@@ -136,7 +138,28 @@ func main() {
 	_ = devRepo.UpdateWarmupLevels()
 
 	// ── 8. Init domain services ──────────────────────────────────────────
-	authSvc   := auth.NewService(authRepo, &cfg.JWT)
+	var mailClient mail.Mailer
+	if strings.ToLower(cfg.MailDriver) == "resend" {
+		mailClient = mail.NewResendClient(cfg.Resend.APIKey, cfg.Resend.FromEmail)
+		logger.Info("mail: initialized Resend email driver",
+			zap.String("from", cfg.Resend.FromEmail),
+		)
+	} else {
+		mailClient = mail.NewSMTPClient(mail.SMTPConfig{
+			Host:     cfg.SMTP.Host,
+			Port:     cfg.SMTP.Port,
+			User:     cfg.SMTP.User,
+			Password: cfg.SMTP.Password,
+			FromName: cfg.SMTP.FromName,
+		})
+		logger.Info("mail: initialized SMTP email driver",
+			zap.String("host", cfg.SMTP.Host),
+			zap.Int("port", cfg.SMTP.Port),
+			zap.String("user", cfg.SMTP.User),
+		)
+	}
+
+	authSvc   := auth.NewService(authRepo, &cfg.JWT, redisClient, mailClient)
 	userSvc   := user.NewService(userRepo)
 	teamSvc   := team.NewService(teamRepo, userRepo)
 	qrSvc     := quickreply.NewService(qrRepo)
@@ -240,13 +263,16 @@ func main() {
 	engine.Static("/uploads", "./uploads")
 
 	// Health check
-	engine.GET("/health", func(c *gin.Context) {
+	healthHandler := func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{
 			"status":  "ok",
 			"service": cfg.App.Name,
 			"env":     cfg.App.Env,
 		})
-	})
+	}
+	engine.GET("/health", healthHandler)
+	engine.GET("/api/v1/health", healthHandler)
+	engine.GET("/api/v1/api/health", healthHandler)
 
 	// Register all domain routes
 	router.Register(engine, handlers, cfg.JWT.AccessSecret)
@@ -290,12 +316,6 @@ func main() {
 }
 
 func seedDefaultUsers(db *gorm.DB) {
-	var count int64
-	db.Model(&user.User{}).Count(&count)
-	if count > 0 {
-		return // Database already seeded
-	}
-
 	adminPasswordHash, _ := bcrypt.GenerateFromPassword([]byte("admin123"), 12)
 	csPasswordHash, _ := bcrypt.GenerateFromPassword([]byte("cs123"), 12)
 	marketingPasswordHash, _ := bcrypt.GenerateFromPassword([]byte("marketing123"), 12)
@@ -305,6 +325,20 @@ func seedDefaultUsers(db *gorm.DB) {
 		{
 			Name:         "Default Admin",
 			Email:        "admin@example.com",
+			PasswordHash: string(adminPasswordHash),
+			Role:         user.RoleAdmin,
+			IsActive:     true,
+		},
+		{
+			Name:         "Resend Owner Admin",
+			Email:        "coderstech4@gmail.com",
+			PasswordHash: string(adminPasswordHash),
+			Role:         user.RoleAdmin,
+			IsActive:     true,
+		},
+		{
+			Name:         "Thomson Simbolon",
+			Email:        "simbolonthomson10@gmail.com",
 			PasswordHash: string(adminPasswordHash),
 			Role:         user.RoleAdmin,
 			IsActive:     true,
@@ -333,9 +367,12 @@ func seedDefaultUsers(db *gorm.DB) {
 	}
 
 	for _, u := range users {
-		db.Create(&u)
+		var existing user.User
+		if err := db.Where("email = ?", u.Email).First(&existing).Error; err != nil && errors.Is(err, gorm.ErrRecordNotFound) {
+			db.Create(&u)
+		}
 	}
-	logger.Info("database: seeded default users (admin, cs, marketing, hrd)")
+	logger.Info("database: seeded default users (admin, coderstech4, simbolonthomson10, cs, marketing, hrd)")
 }
 
 func seedAISettings(db *gorm.DB) {

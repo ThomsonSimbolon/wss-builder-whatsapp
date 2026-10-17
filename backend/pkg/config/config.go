@@ -14,8 +14,24 @@ type Config struct {
 	DB       DBConfig
 	Redis    RedisConfig
 	JWT      JWTConfig
-	Asynq    AsynqConfig
-	LogLevel string
+	Asynq      AsynqConfig
+	MailDriver string
+	SMTP       SMTPConfig
+	Resend     ResendConfig
+	LogLevel   string
+}
+
+type SMTPConfig struct {
+	Host     string
+	Port     int
+	User     string
+	Password string
+	FromName string
+}
+
+type ResendConfig struct {
+	APIKey    string
+	FromEmail string
 }
 
 type AppConfig struct {
@@ -77,6 +93,14 @@ func Load() (*Config, error) {
 	viper.SetDefault("JWT_ACCESS_EXPIRY", "15m")
 	viper.SetDefault("JWT_REFRESH_EXPIRY", "168h") // 7 days
 	viper.SetDefault("ASYNQ_CONCURRENCY", 10)
+	viper.SetDefault("MAIL_DRIVER", "smtp")
+	viper.SetDefault("SMTP_HOST", "smtp.gmail.com")
+	viper.SetDefault("SMTP_PORT", 587)
+	viper.SetDefault("SMTP_USER", "")
+	viper.SetDefault("SMTP_PASSWORD", "")
+	viper.SetDefault("SMTP_FROM_NAME", "TECH WSS")
+	viper.SetDefault("RESEND_API_KEY", "")
+	viper.SetDefault("RESEND_FROM_EMAIL", "TECH WSS <onboarding@resend.dev>")
 	viper.SetDefault("LOG_LEVEL", "info")
 
 	accessExpiry, err := time.ParseDuration(viper.GetString("JWT_ACCESS_EXPIRY"))
@@ -118,6 +142,18 @@ func Load() (*Config, error) {
 		},
 		Asynq: AsynqConfig{
 			Concurrency: viper.GetInt("ASYNQ_CONCURRENCY"),
+		},
+		MailDriver: strings.ToLower(viper.GetString("MAIL_DRIVER")),
+		SMTP: SMTPConfig{
+			Host:     viper.GetString("SMTP_HOST"),
+			Port:     viper.GetInt("SMTP_PORT"),
+			User:     viper.GetString("SMTP_USER"),
+			Password: viper.GetString("SMTP_PASSWORD"),
+			FromName: viper.GetString("SMTP_FROM_NAME"),
+		},
+		Resend: ResendConfig{
+			APIKey:    viper.GetString("RESEND_API_KEY"),
+			FromEmail: viper.GetString("RESEND_FROM_EMAIL"),
 		},
 		LogLevel: viper.GetString("LOG_LEVEL"),
 	}
